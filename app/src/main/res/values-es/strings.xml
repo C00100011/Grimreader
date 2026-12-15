@@ -801,7 +801,7 @@
     <string name="trusted_certs_clear">Quitar todos</string>
     <string name="library_empty_local">Aún no hay libros. Toca el icono de archivo de arriba para importar un EPUB desde este dispositivo.</string>
     <string name="secret_title">Menú secreto</string>
-    <string name="secret_body">Lo has encontrado. Fuerza un logro del perfil como activado o desactivado; Auto usa tus estadísticas de lectura reales.</string>
+    <string name="secret_body">¡Lo encontraste! Primero las funciones especiales; debajo puedes forzar un logro del perfil. Auto usa tus estadísticas reales.</string>
     <string name="secret_auto">Auto</string>
     <string name="secret_on">Desbloqueado</string>
     <string name="secret_off">Bloqueado</string>
@@ -1218,4 +1218,83 @@
         <item quantity="one">%1$d estante</item>
         <item quantity="other">%1$d estantes</item>
     </plurals>
+
+    <!-- Resumen del año -->
+    <string name="recap_gift_cd">Tu resumen de lectura de %1$d</string>
+    <string name="recap_close">Cerrar</string>
+    <string name="recap_intro_kicker">Grimreader Wrapped</string>
+    <string name="recap_intro_title">Tu %1$d en libros</string>
+    <string name="recap_intro_sub">¿Listo para repasar tu año de lectura?</string>
+    <string name="recap_tap_hint">Toca para continuar</string>
+    <string name="recap_time_title">Leíste durante</string>
+    <plurals name="recap_hours_caption">
+        <item quantity="one">hora</item>
+        <item quantity="other">horas</item>
+    </plurals>
+    <plurals name="recap_minutes_caption">
+        <item quantity="one">minuto</item>
+        <item quantity="other">minutos</item>
+    </plurals>
+    <plurals name="recap_time_sub">
+        <item quantity="one">En %1$d sesión de %2$s.</item>
+        <item quantity="other">En %1$d sesiones. La más larga duró %2$s.</item>
+    </plurals>
+    <string name="recap_days_title">Leíste</string>
+    <plurals name="recap_days_caption">
+        <item quantity="one">día con un libro en la mano</item>
+        <item quantity="other">días con un libro en la mano</item>
+    </plurals>
+    <plurals name="recap_streak_sub">
+        <item quantity="one">Tu racha más larga: %1$d día.</item>
+        <item quantity="other">Tu racha más larga: %1$d días seguidos.</item>
+    </plurals>
+    <string name="recap_books_title">Este año terminaste</string>
+    <plurals name="recap_books_caption">
+        <item quantity="one">libro</item>
+        <item quantity="other">libros</item>
+    </plurals>
+    <plurals name="recap_books_sub">
+        <item quantity="one">En total abriste %1$d libro.</item>
+        <item quantity="other">En total abriste %1$d libros.</item>
+    </plurals>
+    <string name="recap_top_book_title">Tu libro más leído</string>
+    <string name="recap_top_book_sub">%1$s juntos</string>
+    <string name="recap_top_list_title">Tus libros favoritos</string>
+    <string name="recap_taste_title">Tu gusto</string>
+    <string name="recap_genre_label">Género favorito</string>
+    <string name="recap_author_label">Autor más leído</string>
+    <string name="recap_rhythm_title">Tu ritmo de lectura</string>
+    <string name="recap_busiest_month">%1$s fue tu mes más activo.</string>
+    <string name="recap_favourite_day">Leíste más los %1$s.</string>
+    <string name="recap_type_title">Eres</string>
+    <string name="recap_type_consistent">El Constante</string>
+    <string name="recap_type_consistent_d">Leíste en %1$d días distintos. Eso es un hábito de verdad.</string>
+    <string name="recap_type_marathoner">El Maratoniano</string>
+    <string name="recap_type_marathoner_d">Sesiones largas y mucha inmersión: te pones cómodo para el viaje.</string>
+    <string name="recap_type_early_bird">El Madrugador</string>
+    <string name="recap_type_early_bird_d">Lees sobre todo antes del mediodía.</string>
+    <string name="recap_type_daytime">El Lector de Tarde</string>
+    <string name="recap_type_daytime_d">La tarde es tu hora de lectura.</string>
+    <string name="recap_type_evening">El Lector de Noche Temprana</string>
+    <string name="recap_type_evening_d">Te relajas con un libro cuando acaba el día.</string>
+    <string name="recap_type_night_owl">El Búho</string>
+    <string name="recap_type_night_owl_d">Lees sobre todo cuando ya es de noche.</string>
+    <string name="recap_outro_title">Eso es todo</string>
+    <string name="recap_outro_body">Gracias por leer con Grimreader. ¡Nos vemos en %1$d!</string>
+    <string name="recap_empty_title">Aún no has leído en %1$d</string>
+    <string name="recap_empty_body">Lee un poco y tu resumen se irá llenando. Se queda aquí hasta enero.</string>
+    <string name="secret_special_title">Funciones especiales</string>
+    <string name="secret_recap">Resumen del año</string>
+    <string name="secret_recap_body">Auto muestra el regalo junto a tu foto en diciembre y enero. Siempre lo muestra todo el año; Ocultar lo quita.</string>
+    <string name="secret_recap_always">Mostrar siempre</string>
+    <string name="secret_recap_hide">Ocultar</string>
+    <string name="secret_recap_open">Abrir el resumen ahora</string>
+    <string name="secret_badges_title">Logros</string>
+    <string name="channel_recap">Resumen del año</string>
+    <string name="channel_recap_d">Un aviso semanal en diciembre y enero hasta que abras el resumen de tu año de lectura</string>
+    <string name="recap_nudge_title_a">Tenemos una sorpresa para ti 🎁</string>
+    <string name="recap_nudge_text_a">Mira el resumen de tu año de lectura.</string>
+    <string name="recap_nudge_title_b">Psst… te espera una sorpresa 🎁</string>
+    <string name="recap_nudge_text_b">¡Abre la app cuanto antes!</string>
+    <string name="secret_recap_nudge">Enviar el aviso ahora</string>
 </resources>

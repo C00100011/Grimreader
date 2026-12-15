@@ -12,6 +12,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class ShelfRoute(val id: Long)
 /** [page] = a SettingsPage name to open directly (e.g. "INTEGRATIONS"). */
 @Serializable data class SettingsRoute(val page: String? = null)
+/** The year recap (Spotify-style story) of [year]. */
+@Serializable data class RecapRoute(val year: Int)
 @Serializable data object SwipeRoute
 @Serializable data object WantedRoute
 @Serializable data object DownloadsRoute

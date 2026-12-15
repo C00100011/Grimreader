@@ -18,6 +18,8 @@ import com.vdelaar.mylibby.ui.theme.MyLibbyTheme
 /** A book opened from outside the app ("Open with MyLibby"); the nav host opens it in the reader. */
 object OpenRequests {
     val pending = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+    /** The year of a recap opened from its notification. */
+    val recap = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
 }
 
 /** Screens that must not follow the device theme (onboarding is always light). */
@@ -88,6 +90,11 @@ class MainActivity : ComponentActivity() {
             intent.action = null
             val container = (application as MyLibbyApp).container
             lifecycleScope.launch { container.auth.completeOidc(redirect) }
+            return
+        }
+        intent?.getIntExtra(com.vdelaar.mylibby.notifications.Notifications.EXTRA_RECAP_YEAR, 0)?.takeIf { it > 0 }?.let { year ->
+            intent.removeExtra(com.vdelaar.mylibby.notifications.Notifications.EXTRA_RECAP_YEAR)
+            OpenRequests.recap.value = year
             return
         }
         val uri: android.net.Uri = when (intent?.action) {

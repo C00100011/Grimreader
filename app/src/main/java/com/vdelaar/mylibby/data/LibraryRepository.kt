@@ -15,6 +15,7 @@ import com.vdelaar.mylibby.core.model.toBook
 import com.vdelaar.mylibby.core.network.ApiProvider
 import com.vdelaar.mylibby.core.network.AuthorSummaryDto
 import com.vdelaar.mylibby.core.network.BookReviewDto
+import com.vdelaar.mylibby.core.network.PageResponse
 import com.vdelaar.mylibby.core.network.PersonalRatingRequest
 import com.vdelaar.mylibby.core.network.ShelfCreateRequest
 import com.vdelaar.mylibby.core.network.ShelvesAssignmentRequest
@@ -180,21 +181,34 @@ class LibraryRepository(
     fun observeBook(id: Long): Flow<com.vdelaar.mylibby.core.database.BookEntity?> = db.books().observe(id)
 
     suspend fun filterOptions(): FilterOptions = withContext(Dispatchers.IO) {
-        val o = api.grimmory().filterOptions()
+        val g = api.grimmory()
+        val o = g.filterOptions()
+        // filter-options caps its authors/series lists (1000 on the server); when a list hits the cap, page
+        // through the full author/series endpoints so the filter sheet offers everything.
+        val authors = if (o.authors.size >= FILTER_OPTIONS_CAP) runCatching {
+            allPages { g.authors(it, 200, null) }.map { a -> a.name to a.bookCount.toLong() }
+        }.getOrNull() ?: o.authors.map { it.name to it.count } else o.authors.map { it.name to it.count }
+        val series = if (o.series.size >= FILTER_OPTIONS_CAP) runCatching {
+            allPages { g.series(it, 200, null) }.map { s -> s.seriesName to s.bookCount.toLong() }
+        }.getOrNull() ?: o.series.map { it.name to it.count } else o.series.map { it.name to it.count }
         FilterOptions(
-            authors = o.authors.map { it.name to it.count },
-            series = o.series.map { it.name to it.count },
+            authors = authors,
+            series = series,
             genres = o.categories.map { it.name to it.count },
             languages = o.languages.map { Triple(it.code, it.label ?: it.code, it.count) },
             statuses = o.readStatuses.map { it.name to it.count },
         )
     }
 
-    suspend fun series(search: String? = null): List<SeriesInfo> = withContext(Dispatchers.IO) {
+    /** One page of a Series / Authors list. Local and cached fallbacks come back whole, as a single page. */
+    data class ListPage<T>(val items: List<T>, val page: Int = 0, val hasNext: Boolean = false)
+
+    suspend fun series(search: String? = null, page: Int = 0): ListPage<SeriesInfo> = withContext(Dispatchers.IO) {
         val q = search?.trim().orEmpty()
-        if (settings.app.value.noServer) return@withContext seriesOf(localBooks(), q)
+        if (settings.app.value.noServer) return@withContext ListPage(seriesOf(localBooks(), q))
         try {
-            api.grimmory().series(0, 60, q.ifBlank { null }).content.map {
+            val r = api.grimmory().series(page, LIST_PAGE_SIZE, q.ifBlank { null })
+            ListPage(r.content.map {
                 SeriesInfo(
                     name = it.seriesName,
                     bookCount = it.bookCount,
@@ -203,26 +217,39 @@ class LibraryRepository(
                     booksRead = it.booksRead,
                     coverBookIds = it.coverBooks.orEmpty().mapNotNull { c -> c.bookId },
                 )
-            }
+            }, page, r.hasNext)
         } catch (e: Exception) {
             // Offline: what we have cached still tells which series there are.
+            if (page > 0) throw e
             val cached = db.books().search("").map { it.toBook() }
             if (cached.isEmpty()) throw e
-            seriesOf(cached, q)
+            ListPage(seriesOf(cached, q))
         }
     }
 
     /** Authors of the library, optionally filtered by name. Falls back to local / cached books without a server. */
-    suspend fun authors(search: String? = null): List<AuthorSummaryDto> = withContext(Dispatchers.IO) {
+    suspend fun authors(search: String? = null, page: Int = 0): ListPage<AuthorSummaryDto> = withContext(Dispatchers.IO) {
         val q = search?.trim().orEmpty()
-        if (settings.app.value.noServer) return@withContext authorsOf(localBooks(), q)
+        if (settings.app.value.noServer) return@withContext ListPage(authorsOf(localBooks(), q))
         try {
-            api.grimmory().authors(search = q.ifBlank { null }).content
+            val r = api.grimmory().authors(page, LIST_PAGE_SIZE, q.ifBlank { null })
+            ListPage(r.content, page, r.hasNext)
         } catch (e: Exception) {
+            if (page > 0) throw e
             val cached = db.books().search("").map { it.toBook() }
             if (cached.isEmpty()) throw e
-            authorsOf(cached, q)
+            ListPage(authorsOf(cached, q))
         }
+    }
+
+    private suspend fun <T> allPages(fetch: suspend (Int) -> PageResponse<T>): List<T> {
+        val out = mutableListOf<T>()
+        var page = 0
+        do {
+            val r = fetch(page++)
+            out += r.content
+        } while (r.hasNext && r.content.isNotEmpty())
+        return out
     }
 
     private suspend fun localBooks(): List<Book> = db.localBooks().all().map { it.toBook() }
@@ -447,6 +474,8 @@ class LibraryRepository(
     }
 
     companion object {
+        const val LIST_PAGE_SIZE = 60
+        const val FILTER_OPTIONS_CAP = 1000
         val FAV_TYPES = listOf(OutboxType.FAVOURITE_ADD, OutboxType.FAVOURITE_REMOVE)
     }
 }

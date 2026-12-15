@@ -31,6 +31,9 @@ import java.util.concurrent.TimeUnit
 object Notifications {
     const val CHANNEL_DOWNLOADS = "downloads"
     const val CHANNEL_REMINDERS = "reminders"
+    const val CHANNEL_RECAP = "recap"
+    const val EXTRA_RECAP_YEAR = "recapYear"
+    const val RECAP_ID = 4243
     private const val REMINDER_ID = 4242
 
     fun createChannels(context: Context) {
@@ -43,6 +46,11 @@ object Notifications {
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_REMINDERS, context.getString(R.string.channel_reminders), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = context.getString(R.string.channel_reminders_d)
+            }
+        )
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_RECAP, context.getString(R.string.channel_recap), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = context.getString(R.string.channel_recap_d)
             }
         )
     }
@@ -81,6 +89,29 @@ object Notifications {
 
     fun canNotify(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    /** "A surprise is waiting": opens the year recap of [year] straight away. */
+    fun showRecapNudge(context: Context, year: Int, variant: Int) {
+        if (!canNotify(context)) return
+        val title = context.getString(if (variant % 2 == 0) R.string.recap_nudge_title_a else R.string.recap_nudge_title_b)
+        val text = context.getString(if (variant % 2 == 0) R.string.recap_nudge_text_a else R.string.recap_nudge_text_b)
+        val intent = PendingIntent.getActivity(
+            context, 3,
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra(EXTRA_RECAP_YEAR, year),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val n = NotificationCompat.Builder(context, CHANNEL_RECAP)
+            .setSmallIcon(R.drawable.ic_stat_book)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(intent)
+            .setAutoCancel(true)
+            .build()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        NotificationManagerCompat.from(context).notify(RECAP_ID, n)
+    }
+
+    fun cancelRecapNudge(context: Context) = NotificationManagerCompat.from(context).cancel(RECAP_ID)
 
     fun showReminder(context: Context, streak: Int, remaining: Long, goal: GoalSettings) {
         if (!canNotify(context)) return
@@ -136,4 +167,39 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
         return Result.success()
     }
+}
+
+/** Once a week, from December through January, nudges the reader who has not opened their year recap yet. */
+object RecapNudgeScheduler {
+    private const val WORK = "recap-nudge"
+    private const val HOUR = 11
+
+    fun schedule(context: Context) {
+        val now = LocalDateTime.now()
+        var next = now.toLocalDate().atTime(HOUR, 0)
+        if (!next.isAfter(now)) next = next.plusDays(1)
+        val request = PeriodicWorkRequestBuilder<RecapNudgeWorker>(7, TimeUnit.DAYS)
+            .setInitialDelay(Duration.between(now, next).toMinutes(), TimeUnit.MINUTES)
+            .build()
+        // Keep the running schedule: re-enqueueing at every launch would push the first run back each time.
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+    }
+}
+
+class RecapNudgeWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        remindAboutRecap(applicationContext, LocalDate.now())
+        return Result.success()
+    }
+}
+
+/** Posts the "your recap is waiting" reminder when it is due on [today] (see [com.vdelaar.mylibby.data.RecapNudge]); true when it did. */
+suspend fun remindAboutRecap(context: Context, today: LocalDate): Boolean {
+    val c = (context.applicationContext as MyLibbyApp).container
+    val app = c.settings.app.value
+    val season = com.vdelaar.mylibby.data.RecapSeason.yearFor(today) ?: return false
+    val year = com.vdelaar.mylibby.data.RecapNudge.yearToRemind(today, app.recapMode, app.recapOpenedYear, !c.stats.yearRecap(season).isEmpty) ?: return false
+    if (!Notifications.canNotify(context)) return false
+    Notifications.showRecapNudge(context, year, com.vdelaar.mylibby.data.RecapNudge.variantFor(today))
+    return true
 }
