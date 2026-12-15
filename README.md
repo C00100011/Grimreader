@@ -48,6 +48,7 @@ Grimreader works with no account and no server: open your own EPUB files, or try
 ### Statistics and motivation
 - Active reading time, daily goal, **streaks** with freezes, achievements and levels.
 - A home-screen **streak widget** (Jetpack Glance).
+- **Year recap** ("Grimreader Wrapped"): in December and January a gift icon next to your profile photo opens a story of your reading year (time, days, streak, books finished, top books, favourite genre and author, rhythm, reader type), built from your own sessions. Until you have opened it a weekly notification reminds you. A hidden menu (hold the credits line under Settings → About for 10 seconds) can show or hide it all year round.
 
 ### Library
 - Library tab with filters, search, multi-select, favourites, your own shelves (on the device alone, or kept in step with Grimmory's) and a list-detail layout on large screens.

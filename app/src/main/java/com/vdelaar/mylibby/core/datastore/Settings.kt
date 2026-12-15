@@ -235,6 +235,10 @@ data class AppState(
     val localOnly: Boolean = false,
     /** Secret menu: achievements forced on (true) or off (false); missing = decided by the real stats. */
     val badgeOverrides: Map<String, Boolean> = emptyMap(),
+    /** Secret menu, special functions: when the year recap shows (Auto = December and January only). */
+    val recapMode: com.vdelaar.mylibby.data.RecapMode = com.vdelaar.mylibby.data.RecapMode.AUTO,
+    /** The latest year whose recap was opened; the weekly recap reminder stops once it matches the year on offer. */
+    val recapOpenedYear: Int = 0,
     val demoBookIds: Set<Long> = emptySet(),
     val favouritesShelfId: Long? = null,
     val libraryGrid: Boolean = true,

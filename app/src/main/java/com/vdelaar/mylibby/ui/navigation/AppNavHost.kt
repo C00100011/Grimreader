@@ -73,6 +73,7 @@ class AppNavigator(private val nav: NavHostController) {
     fun opds(url: String = "") = nav.navigate(OpdsRoute(url))
     fun downloads() = nav.navigate(DownloadsRoute) { launchSingleTop = true }
     fun aiNotes() = nav.navigate(AiNotesRoute) { launchSingleTop = true }
+    fun recap(year: Int) = nav.navigate(RecapRoute(year)) { launchSingleTop = true }
     fun swipe() = nav.navigate(SwipeRoute) { launchSingleTop = true }
     fun wanted() = nav.navigate(WantedRoute) { launchSingleTop = true }
     fun back() { nav.popBackStack() }
@@ -97,6 +98,16 @@ fun AppNavHost() {
         pendingOpen?.let { id ->
             com.vdelaar.mylibby.OpenRequests.pending.value = null
             navigator.read(id)
+        }
+    }
+
+    // The recap notification: open the recap (once the reader is past onboarding).
+    val pendingRecap by com.vdelaar.mylibby.OpenRequests.recap.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingRecap, app.onboardingDone) {
+        pendingRecap?.let { year ->
+            if (!app.onboardingDone) return@let
+            com.vdelaar.mylibby.OpenRequests.recap.value = null
+            navigator.recap(year)
         }
     }
 
@@ -136,6 +147,7 @@ fun AppNavHost() {
         composable<OpdsRoute> { entry -> com.vdelaar.mylibby.ui.opds.OpdsScreen(entry.toRoute<OpdsRoute>().url, navigator) }
         composable<DownloadsRoute> { DownloadsScreen(navigator) }
         composable<AiNotesRoute> { com.vdelaar.mylibby.ui.settings.AiNotesScreen(navigator) }
+        composable<RecapRoute> { entry -> com.vdelaar.mylibby.ui.recap.YearRecapScreen(entry.toRoute<RecapRoute>().year, onClose = navigator::back) }
         composable<SwipeRoute> { com.vdelaar.mylibby.ui.newbooks.SwipeScreen(navigator) }
         composable<WantedRoute> { com.vdelaar.mylibby.ui.newbooks.WantedScreen(navigator) }
     }

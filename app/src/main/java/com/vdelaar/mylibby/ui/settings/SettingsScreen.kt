@@ -287,16 +287,16 @@ fun SettingsScreen(navigator: AppNavigator, initialPage: String? = null) {
                         SettingsPage.ABOUT -> {
                     SettingsGroup(stringResource(R.string.about)) {
                         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                        Box(Modifier.onHold(10_000) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); secretOpen = true }) {
-                            SettingsRow("Grimreader", stringResource(R.string.version_line, BuildConfig.VERSION_NAME), Icons.Rounded.Info)
-                        }
+                        SettingsRow("Grimreader", stringResource(R.string.version_line, BuildConfig.VERSION_NAME), Icons.Rounded.Info)
                         SettingsRow(stringResource(R.string.libraries), stringResource(R.string.libraries_sub), Icons.Rounded.Code, onClick = navigator::libraries)
                         Text(
                             stringResource(R.string.credits),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                            // Hold the credits for 10 seconds to open the secret menu.
+                            modifier = Modifier.fillMaxWidth().onHold(10_000) { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); secretOpen = true }
+                                .padding(horizontal = 16.dp, vertical = 16.dp),
                         )
                     }
                         }
@@ -306,7 +306,7 @@ fun SettingsScreen(navigator: AppNavigator, initialPage: String? = null) {
         }
     }
 
-    if (secretOpen) SecretMenu(onDismiss = { secretOpen = false })
+    if (secretOpen) SecretMenu(onDismiss = { secretOpen = false }, onOpenRecap = { year -> secretOpen = false; navigator.recap(year) })
 }
 /** The pages of the settings, each a category on the home list. */
 enum class SettingsPage(@androidx.annotation.StringRes val title: Int, val icon: androidx.compose.ui.graphics.vector.ImageVector) {

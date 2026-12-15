@@ -49,6 +49,12 @@ data class LibraryUiState(
     val authorsLoading: Boolean = false,
     val authorsError: String? = null,
     val authorsFor: String? = null,
+    val seriesPage: Int = 0,
+    val seriesHasNext: Boolean = false,
+    val seriesLoadingMore: Boolean = false,
+    val authorsPage: Int = 0,
+    val authorsHasNext: Boolean = false,
+    val authorsLoadingMore: Boolean = false,
     val grid: Boolean = true,
     val selectedBookId: Long? = null,
     /** Shelves tab, list and books side by side: the shelf whose books are shown (null = Favourites). */
@@ -238,7 +244,7 @@ class LibraryViewModel(private val c: AppContainer) : ViewModel() {
         val search = _state.value.filter.search
         _state.update { it.copy(seriesLoading = true, seriesError = null) }
         runCatching { c.library.series(search) }
-            .onSuccess { list -> _state.update { it.copy(series = list, seriesLoading = false, seriesFor = search) } }
+            .onSuccess { p -> _state.update { it.copy(series = p.items, seriesPage = 0, seriesHasNext = p.hasNext, seriesLoadingMore = false, seriesLoading = false, seriesFor = search) } }
             .onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _state.update { it.copy(seriesLoading = false, seriesError = e.message ?: str(R.string.series_load_error)) }
@@ -254,10 +260,53 @@ class LibraryViewModel(private val c: AppContainer) : ViewModel() {
         val search = _state.value.filter.search
         _state.update { it.copy(authorsLoading = true, authorsError = null) }
         runCatching { c.library.authors(search) }
-            .onSuccess { list -> _state.update { it.copy(authors = list, authorsLoading = false, authorsFor = search) } }
+            .onSuccess { p -> _state.update { it.copy(authors = p.items, authorsPage = 0, authorsHasNext = p.hasNext, authorsLoadingMore = false, authorsLoading = false, authorsFor = search) } }
             .onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _state.update { it.copy(authorsLoading = false, authorsError = e.message ?: str(R.string.authors_load_error)) }
             }
+    }
+
+    /** Series tab: the next page, when the list is scrolled near its end. */
+    fun loadMoreSeries() {
+        val s = _state.value
+        if (!s.seriesHasNext || s.seriesLoadingMore || s.seriesLoading) return
+        val search = s.seriesFor
+        seriesJob = viewModelScope.launch {
+            _state.update { it.copy(seriesLoadingMore = true) }
+            runCatching { c.library.series(search, s.seriesPage + 1) }
+                .onSuccess { p ->
+                    // A newer search replaced the list meanwhile: this page no longer belongs to it.
+                    _state.update {
+                        if (it.seriesFor != search) it.copy(seriesLoadingMore = false)
+                        else it.copy(series = (it.series + p.items).distinctBy { x -> x.name }, seriesPage = p.page, seriesHasNext = p.hasNext, seriesLoadingMore = false)
+                    }
+                }
+                .onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    _state.update { it.copy(seriesLoadingMore = false) }
+                }
+        }
+    }
+
+    /** Authors tab: the next page, when the list is scrolled near its end. */
+    fun loadMoreAuthors() {
+        val s = _state.value
+        if (!s.authorsHasNext || s.authorsLoadingMore || s.authorsLoading) return
+        val search = s.authorsFor
+        authorsJob = viewModelScope.launch {
+            _state.update { it.copy(authorsLoadingMore = true) }
+            runCatching { c.library.authors(search, s.authorsPage + 1) }
+                .onSuccess { p ->
+                    _state.update {
+                        if (it.authorsFor != search) it.copy(authorsLoadingMore = false)
+                        else it.copy(authors = (it.authors + p.items).distinctBy { x -> x.id }, authorsPage = p.page, authorsHasNext = p.hasNext, authorsLoadingMore = false)
+                    }
+                }
+                .onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    _state.update { it.copy(authorsLoadingMore = false) }
+                }
+        }
     }
 }

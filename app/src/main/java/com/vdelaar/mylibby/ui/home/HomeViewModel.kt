@@ -44,6 +44,9 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
 
     val streak: StateFlow<StreakInfo> = c.stats.streak.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StreakInfo())
     val speed: StateFlow<ReadingSpeed?> = c.stats.speed.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    /** The year the recap (the gift next to the profile photo) looks back on; null = no recap on offer right now. */
+    val recapYear: StateFlow<Int?> = c.settings.app.map { com.vdelaar.mylibby.data.RecapSeason.resolve(it.recapMode, java.time.LocalDate.now()) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, com.vdelaar.mylibby.data.RecapSeason.resolve(c.settings.app.value.recapMode, java.time.LocalDate.now()))
     val profile = c.settings.app.map { it.profile }.stateIn(viewModelScope, SharingStarted.Eagerly, c.settings.app.value.profile)
 
     val favouriteIds: StateFlow<Set<Long>> = c.library.observeFavouriteIds().map { list -> list.map { it.bookId }.toSet() }

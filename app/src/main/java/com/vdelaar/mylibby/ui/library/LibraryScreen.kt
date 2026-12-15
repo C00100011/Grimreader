@@ -262,8 +262,8 @@ private fun LibraryList(vm: LibraryViewModel, navigator: AppNavigator, compactCo
                         if (state.offline) OfflineBanner()
                         BooksContent(state, vm, favIds, dlIds, compactColumns, onBook)
                     }
-                    LibraryTab.SERIES -> SeriesList(state, navigator, onRetry = vm::loadSeries)
-                    LibraryTab.AUTHORS -> AuthorList(state, navigator, onRetry = vm::loadAuthors)
+                    LibraryTab.SERIES -> SeriesList(state, navigator, onRetry = vm::loadSeries, onLoadMore = vm::loadMoreSeries)
+                    LibraryTab.AUTHORS -> AuthorList(state, navigator, onRetry = vm::loadAuthors, onLoadMore = vm::loadMoreAuthors)
                     LibraryTab.SHELVES -> ShelvesTab(
                         shelvesVm, query = state.filter.search,
                         selectedId = if (compactColumns) state.selectedShelfId ?: FAVOURITES_SHELF else null,
@@ -564,7 +564,7 @@ private fun ListPlaceholder(
 }
 
 @Composable
-private fun SeriesList(state: LibraryUiState, navigator: AppNavigator, onRetry: () -> Unit) {
+private fun SeriesList(state: LibraryUiState, navigator: AppNavigator, onRetry: () -> Unit, onLoadMore: () -> Unit) {
     val api = appContainer().api
     if (state.series.isEmpty()) {
         ListPlaceholder(
@@ -577,7 +577,10 @@ private fun SeriesList(state: LibraryUiState, navigator: AppNavigator, onRetry: 
         )
         return
     }
-    LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+    val listState = rememberLazyListState()
+    val nearEnd by remember { derivedStateOf { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) } }
+    LaunchedEffect(nearEnd, state.series.size, state.seriesHasNext) { if (nearEnd >= state.series.size - 8) onLoadMore() }
+    LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 8.dp)) {
         items(state.series, key = { it.name }) { s ->
             Row(
                 Modifier.fillMaxWidth().clickable { navigator.series(s.name) }.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -605,11 +608,14 @@ private fun SeriesList(state: LibraryUiState, navigator: AppNavigator, onRetry: 
             }
             HorizontalDivider(Modifier.padding(start = 112.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .5f))
         }
+        if (state.seriesLoadingMore) item {
+            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) }
+        }
     }
 }
 
 @Composable
-private fun AuthorList(state: LibraryUiState, navigator: AppNavigator, onRetry: () -> Unit) {
+private fun AuthorList(state: LibraryUiState, navigator: AppNavigator, onRetry: () -> Unit, onLoadMore: () -> Unit) {
     if (state.authors.isEmpty()) {
         ListPlaceholder(
             loading = state.authorsLoading || state.authorsFor == null && state.authorsError == null,
@@ -622,7 +628,10 @@ private fun AuthorList(state: LibraryUiState, navigator: AppNavigator, onRetry: 
         return
     }
     val api = appContainer().api
-    LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+    val listState = rememberLazyListState()
+    val nearEnd by remember { derivedStateOf { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) } }
+    LaunchedEffect(nearEnd, state.authors.size, state.authorsHasNext) { if (nearEnd >= state.authors.size - 8) onLoadMore() }
+    LazyColumn(state = listState, contentPadding = PaddingValues(vertical = 8.dp)) {
         items(state.authors, key = { it.id }) { a ->
             Row(
                 Modifier.fillMaxWidth().clickable { navigator.author(a.name) }.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -648,6 +657,9 @@ private fun AuthorList(state: LibraryUiState, navigator: AppNavigator, onRetry: 
                     Text(pluralStringResource(R.plurals.books_count, a.bookCount, a.bookCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+        if (state.authorsLoadingMore) item {
+            Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) }
         }
     }
 }
