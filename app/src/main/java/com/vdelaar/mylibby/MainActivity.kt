@@ -13,6 +13,8 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.vdelaar.mylibby.core.datastore.ThemeMode
 import com.vdelaar.mylibby.ui.navigation.AppNavHost
+import com.vdelaar.mylibby.ui.reader.readium.ReadiumFragmentFactory
+import com.vdelaar.mylibby.ui.reader.readium.removeRestoredReadium
 import com.vdelaar.mylibby.ui.theme.MyLibbyTheme
 
 /** A book opened from outside the app ("Open with MyLibby"); the nav host opens it in the reader. */
@@ -44,7 +46,10 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         // setStatusBarColor/setNavigationBarColor/SHORT_EDGES APIs Play flags as deprecated.
         // Transparent bars and the cutout mode come from Theme.MyLibby.
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Before super.onCreate, which restores an open Readium book's fragment and can't build it by itself.
+        supportFragmentManager.fragmentFactory = ReadiumFragmentFactory()
         super.onCreate(savedInstanceState)
+        supportFragmentManager.removeRestoredReadium()
         val container = (application as MyLibbyApp).container
         handleOpenIntent(intent)
         setContent {

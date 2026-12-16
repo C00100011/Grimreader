@@ -40,6 +40,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentFactory
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import com.github.barteksc.pdfviewer.PDFView
 import com.github.barteksc.pdfviewer.util.FitPolicy
@@ -87,6 +88,11 @@ class ReadiumFragmentFactory : FragmentFactory() {
         PdfNavigatorFragment::class.java.name -> PdfNavigatorFragment.createDummyFactory(PdfiumEngineProvider()).instantiate(classLoader, className)
         else -> super.instantiate(classLoader, className)
     }
+}
+
+/** Readium can't show a restored navigator and throws when it resumes. The reader opens the book again by itself. */
+fun FragmentManager.removeRestoredReadium() {
+    findFragmentByTag(TAG)?.let { beginTransaction().remove(it).commitNow() }
 }
 
 /** The selection menu entries Readium's reader offers: the ones that need no highlight storage. */
