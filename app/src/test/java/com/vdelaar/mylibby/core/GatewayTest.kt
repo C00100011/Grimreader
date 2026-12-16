@@ -16,6 +16,7 @@ import com.vdelaar.mylibby.core.network.sha256
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +25,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -41,8 +43,52 @@ private class FakeStorage : GatewayStorage {
     override var gatewayCertificatePassword: String? = null
 }
 
-private fun resource(name: String): ByteArray =
-    GatewayTest::class.java.getResourceAsStream("/gateway/$name")!!.use { it.readBytes() }
+/**
+ * Throwaway certificates, made fresh for every test run so no private key has to live in the repository: a CA with a
+ * server and client certificates of its own, and one client certificate from a different CA. Passwords are "secret".
+ */
+private object TestCerts {
+    private val ca = authority("Grimreader Test CA")
+    private val server = issue("localhost", ca) { addSubjectAlternativeName("localhost") }
+    private val client = issue("Grimreader Test Phone", ca)
+    private val ecClient = issue("EC Phone", ca) { ecdsa256() }
+    private val otherCa = authority("Some Other CA")
+    private val otherClient = issue("Stranger", otherCa)
+
+    private val files: Map<String, ByteArray> = mapOf(
+        "ca.pem" to ca.certificatePem().toByteArray(),
+        "server.p12" to pkcs12(server, ca),
+        "client.p12" to pkcs12(client, ca),
+        // the older encryption that `openssl pkcs12 -legacy` and many tools still write
+        "client-legacy.p12" to legacy { pkcs12(client, ca) },
+        "client-ec.p12" to pkcs12(ecClient, ca),
+        "other-client.p12" to pkcs12(otherClient, otherCa),
+        "cert-only.p12" to store { setCertificateEntry("client", client.certificate) },
+    )
+
+    operator fun get(name: String): ByteArray = files.getValue(name)
+
+    private fun authority(name: String) = HeldCertificate.Builder().commonName(name).certificateAuthority(0).build()
+
+    private fun issue(name: String, by: HeldCertificate, extra: HeldCertificate.Builder.() -> Unit = { rsa2048() }) =
+        HeldCertificate.Builder().commonName(name).signedBy(by).apply(extra).build()
+
+    private fun pkcs12(cert: HeldCertificate, issuer: HeldCertificate) = store {
+        setKeyEntry("key", cert.keyPair.private, "secret".toCharArray(), arrayOf(cert.certificate, issuer.certificate))
+    }
+
+    private fun store(fill: KeyStore.() -> Unit): ByteArray {
+        val ks = KeyStore.getInstance("PKCS12").apply { load(null, null); fill() }
+        return ByteArrayOutputStream().also { ks.store(it, "secret".toCharArray()) }.toByteArray()
+    }
+
+    private fun legacy(make: () -> ByteArray): ByteArray {
+        System.setProperty("keystore.pkcs12.legacy", "true")
+        return try { make() } finally { System.clearProperty("keystore.pkcs12.legacy") }
+    }
+}
+
+private fun resource(name: String): ByteArray = TestCerts[name]
 
 class GatewayTest {
     private val servers = mutableListOf<HttpServer>()
