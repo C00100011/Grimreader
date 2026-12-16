@@ -64,6 +64,13 @@ enum class ReaderFont(val label: String, val css: String, @androidx.annotation.S
 
 enum class PageFlow { PAGINATED, SCROLLED }
 
+/** How a page turns in an EPUB read with Readium. */
+enum class PageTurn(@androidx.annotation.StringRes val label: Int) {
+    NONE(com.vdelaar.mylibby.R.string.page_turn_none),
+    SLIDE(com.vdelaar.mylibby.R.string.page_turn_slide),
+    CURL(com.vdelaar.mylibby.R.string.page_turn_curl),
+}
+
 /** What a tap on one of the nine page zones does. The middle zone is always [MENU], so the way out of the book is never lost. */
 enum class TapAction(@androidx.annotation.StringRes val label: Int) {
     MENU(com.vdelaar.mylibby.R.string.tapa_menu),
@@ -130,6 +137,8 @@ data class ReaderSettings(
     val justify: Boolean = true,
     val hyphenate: Boolean = true,
     val flow: PageFlow = PageFlow.PAGINATED,
+    /** Readium, EPUB, paginated only. */
+    val pageTurn: PageTurn = PageTurn.NONE,
     val twoColumnsOnWide: Boolean = true,
     val tapToTurn: Boolean = true,
     /** The nine tap zones, row by row from the top left. The middle one is ignored here: it is always the menu. */

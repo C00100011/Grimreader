@@ -17,6 +17,7 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.WebView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +41,9 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentFactory
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.github.barteksc.pdfviewer.PDFView
 import com.github.barteksc.pdfviewer.util.FitPolicy
@@ -48,6 +52,7 @@ import com.vdelaar.mylibby.core.datastore.ReaderFont
 import com.vdelaar.mylibby.core.datastore.ReaderSettings
 import com.vdelaar.mylibby.core.datastore.ThemeColors
 import com.vdelaar.mylibby.ui.reader.SelectionAction
+import com.vdelaar.mylibby.ui.reader.readium.curl.PageTurner
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -105,14 +110,16 @@ interface ReadiumEvents {
 @OptIn(ExperimentalReadiumApi::class)
 class ReadiumController(val book: ReadiumBook) {
     internal var navigator: VisualNavigator? = null
+    internal var turner: PageTurner? = null // EPUB only
     internal var scope: kotlinx.coroutines.CoroutineScope? = null
     private var searchJob: kotlinx.coroutines.Job? = null
 
-    fun next() { (navigator as? OverflowableNavigator)?.goForward(animated = false) }
-    fun prev() { (navigator as? OverflowableNavigator)?.goBackward(animated = false) }
+    fun next() { turner?.turn(forward = true) ?: (navigator as? OverflowableNavigator)?.goForward(animated = false) }
+    fun prev() { turner?.turn(forward = false) ?: (navigator as? OverflowableNavigator)?.goBackward(animated = false) }
 
     fun goTo(target: String) {
         val nav = navigator ?: return
+        turner?.overlay?.abort()
         scope?.launch {
             book.locatorFor(target)?.let { nav.go(it, animated = false) }
         }
@@ -120,12 +127,14 @@ class ReadiumController(val book: ReadiumBook) {
 
     fun goToFraction(fraction: Double) {
         val nav = navigator ?: return
+        turner?.overlay?.abort()
         scope?.launch { book.atFraction(fraction)?.let { nav.go(it, animated = false) } }
     }
 
     /** A point inside the chapter being read. */
     fun goToChapterFraction(fraction: Double) {
         val nav = navigator ?: return
+        turner?.overlay?.abort()
         val here = nav.currentLocator.value
         nav.go(here.copy(locations = here.locations.copy(progression = fraction.coerceIn(0.0, 1.0), position = null, totalProgression = null)), animated = false)
     }
@@ -279,6 +288,7 @@ fun ReadiumNavigatorHost(
     val latestScrolled by rememberUpdatedState(settings.flow == PageFlow.SCROLLED)
     var container by remember { mutableStateOf<FragmentContainerView?>(null) }
     var navigator by remember { mutableStateOf<VisualNavigator?>(null) }
+    var turner by remember { mutableStateOf<PageTurner?>(null) }
     val landscapeColumns = columns
     // Settings the navigator starts with; later changes arrive through the effects below.
     val startEpub = remember(book) { epubPreferences(settings, colors, landscapeColumns) }
@@ -303,7 +313,14 @@ fun ReadiumNavigatorHost(
     Box(modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(colors.bg)).then(tapWatcher)) {
         AndroidView(
             modifier = Modifier.fillMaxSize().padding(vertical = PAGE_MARGIN),
-            factory = { ctx -> FragmentContainerView(ctx).apply { id = View.generateViewId() }.also { container = it } },
+            factory = { ctx ->
+                val host = FragmentContainerView(ctx).apply { id = View.generateViewId() }.also { container = it }
+                if (book.isPdf) host else {
+                    // Before Readium makes its WebViews: lets the page curl draw any page of a chapter, not only the visible one.
+                    WebView.enableSlowWholeDocumentDraw()
+                    PageTurner(ctx, host, scope) { latestEvents.onLocator(it) }.also { turner = it }.overlay
+                }
+            },
         )
     }
 
@@ -323,6 +340,7 @@ fun ReadiumNavigatorHost(
                 val callback = object : ActionMode.Callback {
                     override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                         menu.clear()
+                        turner?.selecting = true
                         ReadiumSelectionActions.forEachIndexed { i, a -> menu.add(Menu.NONE, a.id, i, ctx(host).getString(a.label)) }
                         return true
                     }
@@ -337,7 +355,7 @@ fun ReadiumNavigatorHost(
                         mode.finish()
                         return true
                     }
-                    override fun onDestroyActionMode(mode: ActionMode) {}
+                    override fun onDestroyActionMode(mode: ActionMode) { turner?.selecting = false }
                 }
                 val config = EpubNavigatorFragment.Configuration(selectionActionModeCallback = callback, servedAssets = listOf("reader/fonts/.*")).also(::fonts)
                 val factory = EpubNavigatorFactory(book.publication)
@@ -346,6 +364,9 @@ fun ReadiumNavigatorHost(
                     initialPreferences = startEpub,
                     listener = object : EpubNavigatorFragment.Listener {
                         override fun onExternalLinkActivated(url: AbsoluteUrl) { latestEvents.onExternalLink(url.toString()) }
+                    },
+                    paginationListener = object : EpubNavigatorFragment.PaginationListener {
+                        override fun onPageLoaded() { turner?.repicture() } // a chapter, or its neighbour, can now be drawn
                     },
                     configuration = config,
                 ).instantiate(loader, EpubNavigatorFragment::class.java.name)
@@ -356,7 +377,10 @@ fun ReadiumNavigatorHost(
             controller.navigator = nav
             controller.scope = scope
             navigator = nav
-            nav.currentLocator.onEach {
+            if (nav is EpubNavigatorFragment) {
+                turner?.attach(nav, fragment.lifecycleScope)
+                controller.turner = turner
+            } else nav.currentLocator.onEach {
                 latestEvents.onLocator(it)
                 // The viewer jumps to a page's left edge and only centres it when it snaps, which shows on wide screens.
                 if (book.isPdf && !latestScrolled) listOf(150L, 700L).forEach { wait -> host.postDelayed({ host.findPdfView()?.performPageSnap() }, wait) }
@@ -374,6 +398,8 @@ fun ReadiumNavigatorHost(
         }
         host.doOnAttach { attach() }
         onDispose {
+            turner?.detach()
+            controller.turner = null
             controller.navigator = null
             navigator = null
             added?.let { f -> if (!fm.isStateSaved) fm.beginTransaction().remove(f).commitNowAllowingStateLoss() }
@@ -387,6 +413,25 @@ fun ReadiumNavigatorHost(
             is EpubNavigatorFragment -> nav.submitPreferences(epubPreferences(settings, colors, columns))
             is PdfNavigatorFragment<*, *> -> @Suppress("UNCHECKED_CAST") (nav as PdfNavigatorFragment<*, PdfiumPreferences>).submitPreferences(pdfPreferences(settings))
         }
+    }
+
+    // The curl shows pictures of the pages, so it needs new ones when the page looks different.
+    val configuration = LocalConfiguration.current
+    LaunchedEffect(turner, settings.pageTurn, colors, configuration) {
+        container?.setBackgroundColor(colors.bg.toInt())
+        turner?.mode = settings.pageTurn
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(turner, lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_PAUSE -> turner?.overlay?.onPause()
+                Lifecycle.Event.ON_RESUME -> turner?.overlay?.onResume()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
 
     // A PDF page is an image; this paints it in the theme's colours.

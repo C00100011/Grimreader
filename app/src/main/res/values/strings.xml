@@ -312,6 +312,11 @@
     <string name="page_bookmarked">Page bookmarked</string>
     <string name="page_colour">Page colour</string>
     <string name="page_turning">Page turning</string>
+    <string name="page_turn">Animation</string>
+    <string name="page_turn_none">Instant</string>
+    <string name="page_turn_slide">Slide</string>
+    <string name="page_turn_curl">Curl</string>
+    <string name="page_turn_curl_hint">Books in columns, right-to-left books and vertical text slide instead.</string>
     <string name="pages">Pages</string>
     <string name="pages_a_day">pages a day</string>
     <string name="pages_per_day_n">%1$d pages a day</string>
@@ -664,6 +669,7 @@
     <string name="libs_group_network">Network and language</string>
     <string name="libs_group_content">Content</string>
     <string name="lib_readium">The alternative reader engine, for EPUB and PDF.</string>
+    <string name="lib_curl">The page curl of the Readium engine.</string>
     <string name="lib_pdfviewer">Shows PDF pages on screen.</string>
     <string name="lib_pdfium_android">Android bindings for PDFium.</string>
     <string name="lib_pdfium">Google\'s PDF rendering library.</string>
