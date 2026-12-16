@@ -17,6 +17,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
 
 /** Where to open a book, after reconciling the local and server positions. */
@@ -50,7 +54,7 @@ class ReadingRepository(
         val base = when {
             local?.cfi == null && serverCfi != null -> StartPosition(serverCfi, serverPercent, fromServer = true, serverNewer = false)
             local?.cfi != null && serverCfi != null && serverTime != null &&
-                serverTime > local.updatedAt + 5_000 && serverCfi != local.cfi ->
+                serverTime > local.updatedAt + 5_000 && serverCfi != (epubCfi(local.cfi) ?: local.cfi) ->
                 // Server is ahead (read on another device); the reader offers to jump there.
                 StartPosition(serverCfi, serverPercent, fromServer = true, serverNewer = true)
             local?.cfi != null -> StartPosition(local.cfi, local.percent, fromServer = false, serverNewer = false)
@@ -117,11 +121,11 @@ class ReadingRepository(
 
     internal suspend fun pushOne(p: ProgressEntity): Boolean {
         val fileId = p.bookFileId ?: return true.also { db.progress().markClean(p.bookId, p.updatedAt) }
-        // What goes to the server depends on the reader that wrote the position: a CFI (Foliate), a page (PDF), or
-        // nothing exact (Readium has no CFIs, so an EPUB read with it syncs as a percentage and its chapter).
+        // What goes to the server depends on the reader that wrote the position: a page (PDF), or a CFI (Foliate, and
+        // Readium when its place could be converted; otherwise that syncs as a percentage and its chapter).
         val (positionData, positionHref) = when {
             p.cfi?.startsWith(PDF_PREFIX) == true -> p.cfi.removePrefix(PDF_PREFIX) to null
-            p.cfi?.startsWith(READIUM_PREFIX) == true -> null to p.href
+            p.cfi?.startsWith(READIUM_PREFIX) == true -> epubCfi(p.cfi) to p.href
             else -> p.cfi to p.href
         }
         return try {
@@ -271,8 +275,9 @@ class ReadingRepository(
         val g = runCatching { api.grimmory() }.getOrNull() ?: return
         var failed = false
         for (b in db.bookmarks().pending()) {
-            // Local books, and positions only this app's Readium or PDF reader can open, never go to the server.
-            if (b.bookId < 0 || b.cfi.startsWith(READIUM_PREFIX) || b.cfi.startsWith(PDF_PREFIX)) {
+            // Local books, and positions only this app can open (a PDF page, a Readium place without a CFI), never go to the server.
+            val cfi = epubCfi(b.cfi)
+            if (b.bookId < 0 || cfi == null) {
                 if (b.pending == PendingAction.DELETE) db.bookmarks().delete(b.localId)
                 else db.bookmarks().upsert(b.copy(pending = PendingAction.NONE))
                 continue
@@ -280,7 +285,7 @@ class ReadingRepository(
             try {
                 when (b.pending) {
                     PendingAction.CREATE, PendingAction.UPDATE -> {
-                        val dto = g.createBookmark(CreateBookmarkRequest(b.bookId, b.cfi, b.title))
+                        val dto = g.createBookmark(CreateBookmarkRequest(b.bookId, cfi, b.title))
                         db.bookmarks().upsert(b.copy(remoteId = dto.id, pending = PendingAction.NONE))
                     }
                     PendingAction.DELETE -> {
@@ -321,5 +326,18 @@ fun parseInstant(s: String?): Long? {
 /** A position written by the PDF reader: `pdf:<page>`, the page being 1-based, as in Grimmory. */
 const val PDF_PREFIX = "pdf:"
 
-/** A position written by the Readium reader for an EPUB: `readium:<locator JSON>`. Only this app can open it. */
+/**
+ * A position written by the Readium reader for an EPUB: `readium:<locator JSON>`. Only this app can open it; the CFI for
+ * everyone else, when there is one, is in the locator's `locations.cfi` (see [epubCfi]).
+ */
 const val READIUM_PREFIX = "readium:"
+
+/** The EPUB CFI of a stored position, whichever reader wrote it; null when it has none (a PDF page, an older Readium position). */
+fun epubCfi(stored: String?): String? = when {
+    stored == null -> null
+    stored.startsWith("epubcfi(") -> stored
+    stored.startsWith(READIUM_PREFIX) -> runCatching {
+        Json.parseToJsonElement(stored.removePrefix(READIUM_PREFIX)).jsonObject["locations"]?.jsonObject?.get("cfi")?.jsonPrimitive?.contentOrNull
+    }.getOrNull()
+    else -> null
+}

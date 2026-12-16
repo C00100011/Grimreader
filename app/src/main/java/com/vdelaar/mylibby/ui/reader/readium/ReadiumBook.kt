@@ -6,6 +6,8 @@ import com.vdelaar.mylibby.data.READIUM_PREFIX
 import com.vdelaar.mylibby.ui.reader.ReadyEvent
 import com.vdelaar.mylibby.ui.reader.RelocateEvent
 import com.vdelaar.mylibby.ui.reader.TocEntry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.readium.adapter.pdfium.document.PdfiumDocumentFactory
 import org.readium.r2.shared.ExperimentalReadiumApi
@@ -22,6 +24,7 @@ import org.readium.r2.streamer.PublicationOpener
 import org.readium.r2.streamer.parser.DefaultPublicationParser
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 /** Opens publications with Readium. One opener serves the whole app. */
 @OptIn(ExperimentalReadiumApi::class)
@@ -44,7 +47,7 @@ object ReadiumSupport {
         val o = opener(context)
         val asset = o.retriever.retrieve(file).getOrElse { throw IOException(it.message) }
         val publication = o.opener.open(asset, allowUserInteraction = false).getOrElse { throw IOException(it.message) }
-        return ReadiumBook(publication).also { it.load() }
+        return ReadiumBook(publication, file).also { it.load() }
     }
 }
 
@@ -53,7 +56,7 @@ object ReadiumSupport {
  * stable "pages") and how large each chapter is, so that it can report the same events as the Foliate reader does.
  */
 @OptIn(ExperimentalReadiumApi::class)
-class ReadiumBook(val publication: Publication) {
+class ReadiumBook(val publication: Publication, private val file: File) {
     private companion object { const val PDF_BYTES_PER_PAGE = 1800L }
 
     val isPdf: Boolean = publication.conformsTo(Publication.Profile.PDF)
@@ -155,12 +158,59 @@ class ReadiumBook(val publication: Publication) {
         if (isPdf) PDF_PREFIX + (locator.locations.position ?: 1)
         else READIUM_PREFIX + locator.toJSON().toString()
 
-    /** The locator for a stored position, or for [percent] (0..100) when it was written by another reader. */
+    /** [stored] with its EPUB CFI added, for the server and for Foliate; unchanged when it has no CFI. [selector]: the first element on the page. */
+    suspend fun withCfi(stored: String, selector: String?): String = withContext(Dispatchers.IO) {
+        if (!stored.startsWith(READIUM_PREFIX)) return@withContext stored
+        runCatching {
+            val locator = Locator.fromJSON(JSONObject(stored.removePrefix(READIUM_PREFIX))) ?: return@withContext stored
+            val cfi = EpubArchive(file).use { it.cfiFor(locator.href.toString(), selector, locator.locations.progression ?: 0.0) } ?: return@withContext stored
+            encode(locator.copyWithLocations(otherLocations = locator.locations.otherLocations + ("cfi" to cfi)))
+        }.getOrDefault(stored)
+    }
+
+    /** The place an EPUB CFI (from Foliate or Grimmory's web reader) points at; null when it does not fit this file. */
+    private suspend fun fromCfi(cfi: String): Locator? = withContext(Dispatchers.IO) {
+        runCatching {
+            val target = parseCfi(cfi)?.let { parsed -> EpubArchive(file).use { it.resolve(parsed) } } ?: return@withContext null
+            val link = Url.fromDecodedPath(target.href)?.let(publication::linkWithHref) ?: return@withContext null
+            publication.locatorFromLink(link)?.copyWithLocations(
+                progression = target.progression,
+                otherLocations = target.cssSelector?.let { mapOf("cssSelector" to it) }.orEmpty(),
+            )
+        }.getOrNull()
+    }
+
+    /** The range CFI of characters [start] until [end] of the chapter [at] is in; null when it has none. */
+    suspend fun cfiFor(at: Locator, start: Int, end: Int): String? = withContext(Dispatchers.IO) {
+        runCatching { EpubArchive(file).use { it.cfiFor(TextSpan(at.href.toString(), start, end)) } }.getOrNull()
+    }
+
+    private val places = ConcurrentHashMap<String, Locator>()
+
+    /** Where the highlights with these range CFIs are drawn. One that does not fit this file is left out. */
+    suspend fun placesOf(cfis: List<String>): Map<String, Locator> = withContext(Dispatchers.IO) {
+        val missing = cfis.filterNot(places::containsKey)
+        if (missing.isNotEmpty() && !isPdf) runCatching {
+            EpubArchive(file).use { epub -> for (cfi in missing) runCatching { placeOf(epub, cfi) }.getOrNull()?.let { places[cfi] = it } }
+        }
+        places.toMap()
+    }
+
+    private fun placeOf(epub: EpubArchive, cfi: String): Locator? {
+        val quote = epub.spanOf(cfi)?.let { epub.quote(it) } ?: return null
+        val link = Url.fromDecodedPath(quote.href)?.let(publication::linkWithHref) ?: return null
+        return publication.locatorFromLink(link)
+            ?.copyWithLocations(otherLocations = mapOf("cssSelector" to quote.cssSelector))
+            ?.copy(text = Locator.Text(before = quote.before, highlight = quote.text, after = quote.after))
+    }
+
+    /** The locator for a stored position, or for [percent] (0..100) when there is no exact place to go to. */
     suspend fun decode(stored: String?, percent: Float): Locator? {
         if (stored != null) {
             when {
                 stored.startsWith(PDF_PREFIX) -> stored.removePrefix(PDF_PREFIX).toIntOrNull()?.let { page -> return atPosition(page) }
                 stored.startsWith(READIUM_PREFIX) -> runCatching { Locator.fromJSON(JSONObject(stored.removePrefix(READIUM_PREFIX))) }.getOrNull()?.let { return it }
+                else -> fromCfi(stored)?.let { return it }
             }
         }
         return if (percent > 0f) atFraction(percent / 100.0) else null
@@ -176,8 +226,8 @@ class ReadiumBook(val publication: Publication) {
     }
 
     /** The locator behind a [target]: a stored position (bookmark), a search hit, or a chapter from the contents list. */
-    suspend fun locatorFor(target: String): Locator? =
-        if (target.startsWith(PDF_PREFIX) || target.startsWith(READIUM_PREFIX)) decode(target, 0f)
+    suspend fun locatorFor(target: String, percent: Float = 0f): Locator? =
+        if (target.startsWith(PDF_PREFIX) || target.startsWith(READIUM_PREFIX) || target.startsWith("epubcfi(")) decode(target, percent)
         else runCatching { Locator.fromJSON(JSONObject(target)) }.getOrNull() ?: linkFor(target)?.let { publication.locatorFromLink(it) }
 
     fun close() = publication.close()

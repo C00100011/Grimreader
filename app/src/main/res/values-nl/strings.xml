@@ -88,6 +88,7 @@
     <string name="delete">Verwijderen</string>
     <string name="delete_bookmark">Bladwijzer verwijderen</string>
     <string name="delete_highlight">Markering verwijderen</string>
+    <string name="highlight_failed">Deze tekst kan niet worden gemarkeerd.</string>
     <string name="delete_local">Verwijderen van apparaat</string>
     <string name="delete_local_body">Het staat alleen op dit apparaat, dus het is daarna echt weg.</string>
     <string name="delete_local_q">Dit boek verwijderen?</string>

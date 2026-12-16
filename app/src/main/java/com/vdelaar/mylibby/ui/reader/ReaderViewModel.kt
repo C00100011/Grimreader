@@ -11,6 +11,7 @@ import com.vdelaar.mylibby.core.database.ReadingSessionEntity
 import com.vdelaar.mylibby.core.model.Book
 import com.vdelaar.mylibby.data.ReadingSpeed
 import com.vdelaar.mylibby.data.dict.toPackEntry
+import com.vdelaar.mylibby.data.epubCfi
 import com.vdelaar.mylibby.data.StatsRepository
 import com.vdelaar.mylibby.di.AppContainer
 import com.vdelaar.mylibby.tts.TtsSegment
@@ -153,7 +154,7 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
     val readium: StateFlow<ReadiumStart?> = _readium.asStateFlow()
     private val controller get() = _readium.value?.controller
 
-    /** A percentage to go to once Foliate has opened the book, when the last position came from the Readium reader (it has no CFI). */
+    /** A percentage to go to once Foliate has opened the book, when the last position has no CFI (an older one from the Readium reader). */
     private var pendingFraction: Float? = null
 
     /** PDF is read with Readium; EPUB with the engine the reader chose; everything else with Foliate, the only one that reads it. */
@@ -238,8 +239,8 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
                     _state.update { it.copy(file = file, ready = rb.ready(), loadingMessage = null) }
                     return@launch
                 }
-                // Foliate cannot open a Readium or PDF position: go by percentage instead.
-                val foliateInitial = initial?.takeUnless { it.startsWith(com.vdelaar.mylibby.data.READIUM_PREFIX) || it.startsWith(com.vdelaar.mylibby.data.PDF_PREFIX) }
+                // Foliate opens a Readium position by its CFI, and one without (or a PDF page) by percentage.
+                val foliateInitial = epubCfi(initial)
                 pendingFraction = if (foliateInitial == null && initial != null && openPercent > 0f) openPercent / 100f else null
                 val base = when {
                     file.parentFile?.name == "local" -> "local"
@@ -380,12 +381,15 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
     /** True while an offer to jump to a Kobo's (or KOReader's) further position is open: nothing is saved or sent meanwhile. */
     private var holdProgress = false
 
+    /** A Readium position gets its CFI here, when it is stored: working it out on every page turn would be a waste. */
+    private suspend fun storable(position: String, ctl: com.vdelaar.mylibby.ui.reader.readium.ReadiumController? = controller) = ctl?.withCfi(position) ?: position
+
     private fun scheduleProgressSave(e: RelocateEvent) {
         if (holdProgress) return
         progressJob?.cancel()
         progressJob = viewModelScope.launch {
             delay(1500)
-            c.reading.saveProgress(bookId, bookFileId, e.cfi, e.href, (e.fraction * 100).toFloat(), lastTtsMarkCfi)
+            c.reading.saveProgress(bookId, bookFileId, storable(e.cfi), e.href, (e.fraction * 100).toFloat(), lastTtsMarkCfi)
             delay(3500)
             c.reading.pushProgress(bookId)
         }
@@ -453,9 +457,10 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
         val book = _state.value.book ?: return
         // Make sure the final position is saved (not while an offer to jump to a further position is still open).
         val hold = holdProgress
+        val ctl = controller
         c.appScope.launch {
             if (!hold) {
-                c.reading.saveProgress(bookId, bookFileId, loc.cfi, loc.href, p, lastTtsMarkCfi)
+                c.reading.saveProgress(bookId, bookFileId, storable(loc.cfi, ctl), loc.href, p, lastTtsMarkCfi)
                 c.reading.pushProgress(bookId)
             }
             if (seconds >= MIN_SESSION_SECONDS) {
@@ -496,12 +501,11 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
 
     fun next() { markActivity(); controller?.next() ?: js?.invoke("reader.next()") }
     fun prev() { markActivity(); controller?.prev() ?: js?.invoke("reader.prev()") }
-    fun goTo(target: String) {
+    /** [percent] is where Readium goes when a CFI does not fit its copy of the book. */
+    fun goTo(target: String, percent: Float? = null) {
         val ctl = controller
-        if (ctl == null) { js?.invoke("reader.goTo(${q(target)})"); return }
-        // A bookmark made with Foliate holds a CFI that Readium cannot read: its percentage is what is left.
-        val percent = bookmarks.value.firstOrNull { it.cfi == target }?.percent
-        if (target.startsWith("epubcfi") && percent != null) ctl.goToFraction(percent / 100.0) else ctl.goTo(target)
+        if (ctl == null) { js?.invoke("reader.goTo(${q(epubCfi(target) ?: target)})"); return }
+        ctl.goTo(target, percent ?: bookmarks.value.firstOrNull { it.cfi == target }?.percent ?: 0f)
     }
     fun goToFraction(f: Float) { controller?.goToFraction(f.toDouble()) ?: js?.invoke("reader.goToFraction($f)") }
     fun goToChapterFraction(f: Float) { controller?.goToChapterFraction(f.toDouble()) ?: js?.invoke("reader.goToChapterFraction($f)") }
@@ -533,10 +537,18 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
     }
 
     /** Text selected in the Readium reader, as the selection the menu actions work on. */
-    fun onReadiumSelection(text: String, locator: org.readium.r2.shared.publication.Locator) {
+    fun onReadiumSelection(text: String, locator: org.readium.r2.shared.publication.Locator, cfi: String?) {
         val sentence = locator.text.let { (it.before.orEmpty().takeLast(120) + text + it.after.orEmpty().take(120)).trim() }
-        _state.update { it.copy(selection = SelectionEvent(locator.toJSON().toString(), text, sentence), activeAnnotation = null) }
+        _state.update { it.copy(selection = SelectionEvent(cfi ?: locator.toJSON().toString(), text, sentence), activeAnnotation = null) }
     }
+
+    fun onReadiumHighlightTap(localId: Long) {
+        markActivity()
+        _state.update { it.copy(activeAnnotation = annotations.value.firstOrNull { a -> a.localId == localId }) }
+    }
+
+    /** The selection has no place to store a highlight at, so nothing is saved. */
+    fun cannotHighlight() = _state.update { it.copy(selection = null, message = str(R.string.highlight_failed)) }
     fun toggleChrome() = _state.update { it.copy(chromeVisible = !it.chromeVisible) }
     fun hideChrome() = _state.update { it.copy(chromeVisible = false) }
     fun consumeMessage() = _state.update { it.copy(message = null) }
@@ -550,7 +562,7 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
     fun jumpToServerPosition() {
         val p = _state.value.serverPosition
         holdProgress = false
-        if (p != null) { if (p.cfi != null) goTo(p.cfi) else goToFraction(p.percent / 100f) }
+        if (p != null) { if (p.cfi != null) goTo(p.cfi, p.percent) else goToFraction(p.percent / 100f) }
         _state.update { it.copy(serverPosition = null) }
     }
 
@@ -735,7 +747,7 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
                 c.reading.deleteBookmark(existing)
                 _state.update { it.copy(message = str(R.string.bookmark_removed)) }
             } else {
-                c.reading.addBookmark(bookId, loc.cfi, loc.tocLabel.ifBlank { "${(loc.fraction * 100).toInt()}%" }, (loc.fraction * 100).toFloat())
+                c.reading.addBookmark(bookId, storable(loc.cfi), loc.tocLabel.ifBlank { "${(loc.fraction * 100).toInt()}%" }, (loc.fraction * 100).toFloat())
                 _state.update { it.copy(message = str(R.string.page_bookmarked)) }
             }
         }

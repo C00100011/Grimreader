@@ -89,6 +89,7 @@
     <string name="delete">Delete</string>
     <string name="delete_bookmark">Delete bookmark</string>
     <string name="delete_highlight">Delete highlight</string>
+    <string name="highlight_failed">This text can\'t be highlighted.</string>
     <string name="delete_local">Delete from device</string>
     <string name="delete_local_body">It\'s only stored on this device, so it will be gone for good.</string>
     <string name="delete_local_q">Delete this book?</string>

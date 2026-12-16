@@ -43,18 +43,22 @@ import androidx.fragment.app.FragmentFactory
 import androidx.lifecycle.lifecycleScope
 import com.github.barteksc.pdfviewer.PDFView
 import com.github.barteksc.pdfviewer.util.FitPolicy
+import com.vdelaar.mylibby.core.database.AnnotationEntity
 import com.vdelaar.mylibby.core.datastore.PageFlow
 import com.vdelaar.mylibby.core.datastore.ReaderFont
 import com.vdelaar.mylibby.core.datastore.ReaderSettings
 import com.vdelaar.mylibby.core.datastore.ThemeColors
 import com.vdelaar.mylibby.ui.reader.SelectionAction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.readium.adapter.pdfium.navigator.PdfiumEngineProvider
 import org.readium.adapter.pdfium.navigator.PdfiumPreferences
 import org.readium.r2.navigator.OverflowableNavigator
-import org.readium.r2.navigator.SelectableNavigator
+import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.VisualNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -74,6 +78,7 @@ import org.readium.r2.navigator.preferences.TextAlign
 import org.readium.r2.navigator.preferences.Theme
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
+import org.readium.r2.shared.publication.html.cssSelector
 import org.readium.r2.shared.publication.services.search.search
 import org.readium.r2.shared.util.AbsoluteUrl
 
@@ -89,15 +94,18 @@ class ReadiumFragmentFactory : FragmentFactory() {
     }
 }
 
-/** The selection menu entries Readium's reader offers: the ones that need no highlight storage. */
-val ReadiumSelectionActions = listOf(SelectionAction.LOOKUP, SelectionAction.COPY, SelectionAction.SHARE)
+/** The selection menu entries Readium's reader offers: all but reading aloud. */
+val ReadiumSelectionActions = SelectionAction.entries - SelectionAction.SPEAK
 
 /** What the Readium navigator reports back to the reader (the same view model the Foliate reader uses). */
 interface ReadiumEvents {
     fun onLocator(locator: Locator)
     fun onTap(x: Float, y: Float)
     fun onExternalLink(url: String)
-    fun onSelection(text: String, locator: Locator, action: SelectionAction)
+    /** [cfi] is the selection's range, for a highlight or a note; null when it has none. */
+    fun onSelection(text: String, locator: Locator, cfi: String?, action: SelectionAction)
+    /** A highlight was tapped; [localId] is its [AnnotationEntity.localId]. */
+    fun onHighlightTap(localId: Long)
     fun onError(message: String)
 }
 
@@ -111,10 +119,11 @@ class ReadiumController(val book: ReadiumBook) {
     fun next() { (navigator as? OverflowableNavigator)?.goForward(animated = false) }
     fun prev() { (navigator as? OverflowableNavigator)?.goBackward(animated = false) }
 
-    fun goTo(target: String) {
+    /** [percent] (0..100) is where to go when [target] has no exact place in this book. */
+    fun goTo(target: String, percent: Float = 0f) {
         val nav = navigator ?: return
         scope?.launch {
-            book.locatorFor(target)?.let { nav.go(it, animated = false) }
+            book.locatorFor(target, percent)?.let { nav.go(it, animated = false) }
         }
     }
 
@@ -131,6 +140,20 @@ class ReadiumController(val book: ReadiumBook) {
     }
 
     fun currentLocator(): Locator? = navigator?.currentLocator?.value
+
+    /** The last answer of [withCfi], so that closing the book on the same page does not lose the element it was made with. */
+    private var converted: Pair<String, String>? = null
+
+    /** A position to store, with its EPUB CFI: that of the first element on the page while [position] is on screen. */
+    suspend fun withCfi(position: String): String {
+        converted?.let { (from, to) -> if (from == position) return to }
+        val selector = withContext(Dispatchers.Main.immediate) {
+            val nav = navigator?.takeIf { !book.isPdf && book.encode(it.currentLocator.value) == position }
+            // The page answers through JavaScript, which never comes back from a reader that is closing.
+            withTimeoutOrNull(500) { nav?.firstVisibleElementLocator()?.locations?.cssSelector }
+        }
+        return book.withCfi(position, selector).also { converted = position to it }
+    }
 
     fun cancelSearch() { searchJob?.cancel() }
 
@@ -268,6 +291,7 @@ fun ReadiumNavigatorHost(
     settings: ReaderSettings,
     colors: ThemeColors,
     columns: Int,
+    annotations: List<AnnotationEntity>,
     events: ReadiumEvents,
     modifier: Modifier = Modifier,
 ) {
@@ -329,17 +353,21 @@ fun ReadiumNavigatorHost(
                     override fun onPrepareActionMode(mode: ActionMode, menu: Menu) = true
                     override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
                         val action = ReadiumSelectionActions.firstOrNull { it.id == item.itemId } ?: return false
-                        val nav = controller.navigator as? SelectableNavigator
+                        val nav = controller.navigator as? EpubNavigatorFragment
                         scope.launch {
-                            nav?.currentSelection()?.let { sel -> sel.locator.text.highlight?.let { text -> latestEvents.onSelection(text, sel.locator, action) } }
+                            nav?.currentSelection()?.let { sel ->
+                                val marks = action == SelectionAction.HIGHLIGHT || action == SelectionAction.NOTE
+                                val cfi = if (marks) parseSelection(nav.evaluateJavascript(SELECTION_JS))?.let { (start, end) -> book.cfiFor(sel.locator, start, end) } else null
+                                sel.locator.text.highlight?.let { text -> latestEvents.onSelection(text, sel.locator, cfi, action) }
+                            }
                             nav?.clearSelection()
+                            mode.finish() // only now: finishing it drops the selection
                         }
-                        mode.finish()
                         return true
                     }
                     override fun onDestroyActionMode(mode: ActionMode) {}
                 }
-                val config = EpubNavigatorFragment.Configuration(selectionActionModeCallback = callback, servedAssets = listOf("reader/fonts/.*")).also(::fonts)
+                val config = EpubNavigatorFragment.Configuration(selectionActionModeCallback = callback, servedAssets = listOf("reader/fonts/.*"), decorationTemplates = MarkTemplates).also(::fonts)
                 val factory = EpubNavigatorFactory(book.publication)
                 factory.createFragmentFactory(
                     initialLocator = initial,
@@ -361,6 +389,12 @@ fun ReadiumNavigatorHost(
                 // The viewer jumps to a page's left edge and only centres it when it snaps, which shows on wide screens.
                 if (book.isPdf && !latestScrolled) listOf(150L, 700L).forEach { wait -> host.postDelayed({ host.findPdfView()?.performPageSnap() }, wait) }
             }.launchIn(fragment.lifecycleScope)
+            (nav as? DecorableNavigator)?.addDecorationListener(HIGHLIGHTS, object : DecorableNavigator.Listener {
+                override fun onDecorationActivated(event: DecorableNavigator.OnActivatedEvent): Boolean {
+                    latestEvents.onHighlightTap(event.decoration.id.toLongOrNull() ?: return false)
+                    return true
+                }
+            })
             if (!book.isPdf) nav.addInputListener(object : InputListener {
                 // Where the page was tapped; the reader decides what that zone does (it is configurable).
                 override fun onTap(event: TapEvent): Boolean {
@@ -387,6 +421,12 @@ fun ReadiumNavigatorHost(
             is EpubNavigatorFragment -> nav.submitPreferences(epubPreferences(settings, colors, columns))
             is PdfNavigatorFragment<*, *> -> @Suppress("UNCHECKED_CAST") (nav as PdfNavigatorFragment<*, PdfiumPreferences>).submitPreferences(pdfPreferences(settings))
         }
+    }
+
+    LaunchedEffect(nav, annotations) {
+        val shown = nav as? DecorableNavigator ?: return@LaunchedEffect
+        val places = book.placesOf(annotations.map { it.cfi })
+        shown.applyDecorations(annotations.mapNotNull { a -> places[a.cfi]?.let { decoration(a, it) } }, HIGHLIGHTS)
     }
 
     // A PDF page is an image; this paints it in the theme's colours.
