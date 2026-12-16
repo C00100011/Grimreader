@@ -17,7 +17,39 @@ enum class ReaderTheme(
     DUSK(com.vdelaar.mylibby.R.string.theme_dusk, 0xFF2A2633, 0xFFDCD6E8, 0xFFB7A3F0, 0x667C68C8, true),
     NIGHT(com.vdelaar.mylibby.R.string.theme_night, 0xFF1B1916, 0xFFE3DBD0, 0xFFE0A15A, 0x66A36A2E, true),
     BLACK(com.vdelaar.mylibby.R.string.theme_amoled, 0xFF000000, 0xFFBDB6AC, 0xFFE0A15A, 0x66805020, true),
+    /** Dark with brown, red and orange tones (issue #37). */
+    EMBER(com.vdelaar.mylibby.R.string.theme_ember, 0xFF2A1A14, 0xFFE6C7A6, 0xFFFF9B62, 0x66C2603A, true),
+    COCOA(com.vdelaar.mylibby.R.string.theme_cocoa, 0xFF3B2A20, 0xFFDCC3A3, 0xFFE8A36B, 0x66A67B4F, true),
+    /** Very dark with only warm light, easy on the eyes late at night. */
+    AMBER(com.vdelaar.mylibby.R.string.theme_amber, 0xFF140C07, 0xFFCC8A4E, 0xFFF0B070, 0x66B36A1F, true),
+    /** The reader's own colours, see [ReaderSettings.customBg]. The values here are only placeholders. */
+    CUSTOM(com.vdelaar.mylibby.R.string.theme_custom, 0xFF2A1A14, 0xFFE6C7A6, 0xFFFF9B62, 0x66C2603A, true),
 }
+
+/** The colours a page is drawn with: a [ReaderTheme], or the reader's own for [ReaderTheme.CUSTOM]. */
+data class ThemeColors(val bg: Long, val fg: Long, val link: Long, val selection: Long, val dark: Boolean)
+
+private fun luminance(argb: Long): Double {
+    fun ch(shift: Int): Double {
+        val c = ((argb ushr shift) and 0xFF) / 255.0
+        return if (c <= 0.03928) c / 12.92 else Math.pow((c + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * ch(16) + 0.7152 * ch(8) + 0.0722 * ch(0)
+}
+
+/** WCAG contrast ratio between two colours, 1 (none) to 21 (black on white). */
+fun contrastRatio(a: Long, b: Long): Double {
+    val la = luminance(a)
+    val lb = luminance(b)
+    return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
+}
+
+fun ReaderTheme.colors(settings: ReaderSettings): ThemeColors =
+    if (this == ReaderTheme.CUSTOM) ThemeColors(
+        bg = settings.customBg, fg = settings.customFg, link = settings.customLink,
+        selection = (settings.customLink and 0xFFFFFF) or 0x66000000,
+        dark = luminance(settings.customBg) < 0.4,
+    ) else ThemeColors(bg, fg, link, selection, dark)
 
 enum class ReaderFont(val label: String, val css: String, @androidx.annotation.StringRes val labelRes: Int? = null) {
     PUBLISHER("Publisher", "publisher", com.vdelaar.mylibby.R.string.font_publisher),
@@ -31,6 +63,31 @@ enum class ReaderFont(val label: String, val css: String, @androidx.annotation.S
 }
 
 enum class PageFlow { PAGINATED, SCROLLED }
+
+/** What a tap on one of the nine page zones does. The middle zone is always [MENU], so the way out of the book is never lost. */
+enum class TapAction(@androidx.annotation.StringRes val label: Int) {
+    MENU(com.vdelaar.mylibby.R.string.tapa_menu),
+    NEXT(com.vdelaar.mylibby.R.string.tapa_next),
+    PREV(com.vdelaar.mylibby.R.string.tapa_prev),
+    BOOKMARK(com.vdelaar.mylibby.R.string.tapa_bookmark),
+    CONTENTS(com.vdelaar.mylibby.R.string.tapa_contents),
+    SEARCH(com.vdelaar.mylibby.R.string.tapa_search),
+    DISPLAY(com.vdelaar.mylibby.R.string.tapa_display),
+    NONE(com.vdelaar.mylibby.R.string.tapa_none),
+}
+
+/** Left third turns back, right third forward, the rest brings up the menu: how the reader always behaved. */
+val DefaultTapZones: List<TapAction> = listOf(
+    TapAction.PREV, TapAction.MENU, TapAction.NEXT,
+    TapAction.PREV, TapAction.MENU, TapAction.NEXT,
+    TapAction.PREV, TapAction.MENU, TapAction.NEXT,
+)
+
+/** Which engine draws the pages. Readium also reads PDF, which Foliate cannot. */
+enum class ReaderEngine(@androidx.annotation.StringRes val label: Int) {
+    FOLIATE(com.vdelaar.mylibby.R.string.engine_foliate),
+    READIUM(com.vdelaar.mylibby.R.string.engine_readium),
+}
 
 /** Something the reader can show in the header or footer of the page (see ReaderInfo.kt). */
 enum class InfoItem(@androidx.annotation.StringRes val label: Int) {
@@ -54,9 +111,17 @@ enum class ProgressScope { BOOK, CHAPTER }
 
 @Serializable
 data class ReaderSettings(
+    /** The engine for EPUB books. Other formats use the only engine that reads them (PDF: Readium, MOBI/FB2/comics: Foliate). */
+    val engine: ReaderEngine = ReaderEngine.FOLIATE,
+    /** Paint PDF pages in the page colour and text colour of the theme, so they match the EPUB look. */
+    val pdfTint: Boolean = true,
     val theme: ReaderTheme = ReaderTheme.PAPER,
     val followSystemDark: Boolean = true,
     val darkTheme: ReaderTheme = ReaderTheme.NIGHT,
+    /** Colours of [ReaderTheme.CUSTOM], as opaque ARGB. */
+    val customBg: Long = 0xFF2A1A14,
+    val customFg: Long = 0xFFE6C7A6,
+    val customLink: Long = 0xFFFF9B62,
     val font: ReaderFont = ReaderFont.LITERATA,
     val fontSizePx: Int = 19,
     val lineHeight: Float = 1.55f,
@@ -67,6 +132,8 @@ data class ReaderSettings(
     val flow: PageFlow = PageFlow.PAGINATED,
     val twoColumnsOnWide: Boolean = true,
     val tapToTurn: Boolean = true,
+    /** The nine tap zones, row by row from the top left. The middle one is ignored here: it is always the menu. */
+    val tapZones: List<TapAction> = DefaultTapZones,
     val volumeKeysTurn: Boolean = true,
     val keepScreenOn: Boolean = true,
     val brightness: Float = -1f, // -1 = system
@@ -235,6 +302,10 @@ data class AppState(
     val localOnly: Boolean = false,
     /** Secret menu: achievements forced on (true) or off (false); missing = decided by the real stats. */
     val badgeOverrides: Map<String, Boolean> = emptyMap(),
+    /** Secret menu, special functions: when the year recap shows (Auto = December and January only). */
+    val recapMode: com.vdelaar.mylibby.data.RecapMode = com.vdelaar.mylibby.data.RecapMode.AUTO,
+    /** The latest year whose recap was opened; the weekly recap reminder stops once it matches the year on offer. */
+    val recapOpenedYear: Int = 0,
     val demoBookIds: Set<Long> = emptySet(),
     val favouritesShelfId: Long? = null,
     val libraryGrid: Boolean = true,
@@ -304,3 +375,16 @@ fun AppState.migratedLibraryModel(): AppState = when {
     opdsActive && !localOnly -> copy(localOnly = true, deviceBooks = true, libraryModel = 2)
     else -> copy(libraryModel = 2)
 }
+
+/** The action for a tap at [x],[y] (each 0..1 across the page). Scrolling pages ignore page turns, as they always have. */
+fun ReaderSettings.tapAction(x: Float, y: Float): TapAction {
+    if (!tapToTurn) return TapAction.MENU
+    val col = (x * 3).toInt().coerceIn(0, 2)
+    val row = (y * 3).toInt().coerceIn(0, 2)
+    val action = zoneAction(row * 3 + col)
+    return if (flow == PageFlow.SCROLLED && (action == TapAction.NEXT || action == TapAction.PREV)) TapAction.MENU else action
+}
+
+/** Zone [index] (0..8) with the middle one fixed as the menu, and a short or damaged list falling back to the defaults. */
+fun ReaderSettings.zoneAction(index: Int): TapAction =
+    if (index == 4) TapAction.MENU else tapZones.getOrNull(index) ?: DefaultTapZones[index]

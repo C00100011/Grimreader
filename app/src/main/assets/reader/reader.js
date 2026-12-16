@@ -267,27 +267,15 @@ class Reader {
         if (sel && !sel.isCollapsed) { sel.removeAllRanges(); return }
         if (e.target?.closest?.('a[href]')) return
         const frame = doc.defaultView?.frameElement
-        const offset = frame ? frame.getBoundingClientRect().left : 0
-        const x = offset + e.clientX
-        const width = window.innerWidth
-        const third = width / 3
-        if (this.settings?.flow !== 'scrolled' && this.settings?.tapToTurn !== false) {
-            if (x < third) { this.prev(); return }
-            if (x > width - third) { this.next(); return }
-        }
-        post('tap', { zone: 'center' })
+        const rect = frame ? frame.getBoundingClientRect() : { left: 0, top: 0 }
+        // Where on the page, as fractions: the app decides what that zone does (it is configurable).
+        post('tap', { x: (rect.left + e.clientX) / window.innerWidth, y: (rect.top + e.clientY) / window.innerHeight })
     }
 
     #onOuterClick(e) {
         if (e.defaultPrevented) return
         if (this.lastSelection) { this.clearSelection(); return }
-        const width = window.innerWidth
-        const third = width / 3
-        if (this.settings?.flow !== 'scrolled' && this.settings?.tapToTurn !== false) {
-            if (e.clientX < third) { this.prev(); return }
-            if (e.clientX > width - third) { this.next(); return }
-        }
-        post('tap', { zone: 'center' })
+        post('tap', { x: e.clientX / window.innerWidth, y: e.clientY / window.innerHeight })
     }
 
     #onSelectionChange(doc, index) {

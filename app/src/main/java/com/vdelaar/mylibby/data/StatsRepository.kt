@@ -125,6 +125,22 @@ class StatsRepository(
         if (!pushSessions()) sync.requestSync()
     }
 
+    /** The recap of one calendar year, from the sessions on this device (read here, imported from a Kobo or fetched from Grimmory). */
+    suspend fun yearRecap(year: Int): YearRecap = withContext(Dispatchers.IO) {
+        val sep = com.vdelaar.mylibby.core.database.BookEntity.SEP
+        val books = HashMap<Long, RecapBookInfo>()
+        db.books().all().forEach { b ->
+            books[b.id] = RecapBookInfo(
+                b.id, b.title, b.authors.split(sep).filter { it.isNotBlank() }, b.categories.split(sep).filter { it.isNotBlank() },
+                b.readStatus, b.lastReadTime, b.personalRating, b.coverUpdatedOn,
+            )
+        }
+        db.localBooks().all().forEach { b ->
+            books[b.id] = RecapBookInfo(b.id, b.title, b.authors.split(sep).filter { it.isNotBlank() }, emptyList(), b.readStatus, b.lastReadTime, null, null, b.coverPath)
+        }
+        YearRecapCalculator.compute(year, db.sessions().all(), books)
+    }
+
     private val pullLock = Mutex()
 
     /**

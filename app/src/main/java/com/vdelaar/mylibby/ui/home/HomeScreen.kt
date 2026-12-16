@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,6 +74,7 @@ fun HomeScreen(navigator: AppNavigator, onOpenLibrary: () -> Unit, onOpenActivit
     val streak by vm.streak.collectAsStateWithLifecycle()
     val speed by vm.speed.collectAsStateWithLifecycle()
     val profile by vm.profile.collectAsStateWithLifecycle()
+    val recapYear by vm.recapYear.collectAsStateWithLifecycle()
     val favourites by vm.favourites.collectAsStateWithLifecycle()
     val onDevice by vm.onDevice.collectAsStateWithLifecycle()
     val ownBooks by vm.ownBooks.collectAsStateWithLifecycle()
@@ -100,6 +102,11 @@ fun HomeScreen(navigator: AppNavigator, onOpenLibrary: () -> Unit, onOpenActivit
                     Column(Modifier.weight(1f)) {
                         Text(stringResource(greeting()), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(profile.name.ifBlank { stringResource(R.string.reader_fallback_name) }, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    recapYear?.let { year ->
+                        IconButton(onClick = { navigator.recap(year) }) {
+                            Icon(Icons.Rounded.CardGiftcard, stringResource(R.string.recap_gift_cd, year), tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
                     ProfileAvatar(profile, 40.dp, Modifier.clickable(onClick = onOpenProfile))
                     IconButton(onClick = navigator::settings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }

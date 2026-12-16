@@ -494,7 +494,7 @@
     <string name="tab_lib_series">Series</string>
     <string name="tab_lib_shelves">Planken</string>
     <string name="tab_profile">Profiel</string>
-    <string name="tap_edges">Tik op de randen om te bladeren</string>
+    <string name="tap_edges">Tikzones gebruiken</string>
     <string name="text_size">Tekstgrootte</string>
     <string name="theme">Thema</string>
     <string name="theme_amoled">AMOLED</string>
@@ -518,7 +518,7 @@
     <string name="unknown_error">onbekende fout</string>
     <string name="use_api_key">Liever een API-sleutel gebruiken</string>
     <string name="username">Gebruikersnaam</string>
-    <string name="version_line">Versie %1$s · Lees-engine: foliate-js (MIT)</string>
+    <string name="version_line">Versie %1$s · Lees-engines: foliate-js (MIT), Readium (BSD-3-Clause)</string>
     <string name="voice_download">" · downloaden"</string>
     <string name="voice_label">%1$s · Stem %2$s · %3$s%4$s</string>
     <string name="voice_online">" · online"</string>
@@ -662,6 +662,10 @@
     <string name="libs_group_android">Android-platform</string>
     <string name="libs_group_network">Netwerk en taal</string>
     <string name="libs_group_content">Content</string>
+    <string name="lib_readium">De alternatieve lees-engine, voor EPUB en PDF.</string>
+    <string name="lib_pdfviewer">Toont PDF-pagina’s op het scherm.</string>
+    <string name="lib_pdfium_android">Android-koppeling voor PDFium.</string>
+    <string name="lib_pdfium">De PDF-weergavebibliotheek van Google.</string>
     <string name="lib_foliate">Toont EPUB, MOBI, AZW3, FB2 en CBZ; dezelfde motor als de Grimmory-webreader.</string>
     <string name="lib_zipjs">Leest de ZIP-container van boeken in de lezer.</string>
     <string name="lib_fflate">Snelle decompressie voor de lezer.</string>
@@ -800,7 +804,7 @@
     <string name="trusted_certs_clear">Alles verwijderen</string>
     <string name="library_empty_local">Nog geen boeken. Tik op het bestandsicoon hierboven om een EPUB van dit apparaat te importeren.</string>
     <string name="secret_title">Geheim menu</string>
-    <string name="secret_body">Je hebt het gevonden. Zet een profielprestatie geforceerd aan of uit; Auto gebruikt je echte leesstatistieken.</string>
+    <string name="secret_body">Gevonden! Eerst de speciale functies; daaronder kun je een prestatie aan of uit forceren. Auto gebruikt je echte leesstatistieken.</string>
     <string name="secret_auto">Auto</string>
     <string name="secret_on">Ontgrendeld</string>
     <string name="secret_off">Vergrendeld</string>
@@ -1217,4 +1221,154 @@
         <item quantity="one">%1$d plank</item>
         <item quantity="other">%1$d planken</item>
     </plurals>
+
+    <!-- Jaaroverzicht -->
+    <string name="recap_gift_cd">Je leesoverzicht van %1$d</string>
+    <string name="recap_close">Sluiten</string>
+    <string name="recap_intro_kicker">Grimreader Wrapped</string>
+    <string name="recap_intro_title">Jouw %1$d in boeken</string>
+    <string name="recap_intro_sub">Klaar om terug te kijken op je leesjaar?</string>
+    <string name="recap_tap_hint">Tik om verder te gaan</string>
+    <string name="recap_time_title">Je las</string>
+    <plurals name="recap_hours_caption">
+        <item quantity="one">uur lang</item>
+        <item quantity="other">uur lang</item>
+    </plurals>
+    <plurals name="recap_minutes_caption">
+        <item quantity="one">minuut lang</item>
+        <item quantity="other">minuten lang</item>
+    </plurals>
+    <plurals name="recap_time_sub">
+        <item quantity="one">In %1$d sessie van %2$s.</item>
+        <item quantity="other">Verdeeld over %1$d sessies. De langste duurde %2$s.</item>
+    </plurals>
+    <string name="recap_days_title">Je las op</string>
+    <plurals name="recap_days_caption">
+        <item quantity="one">dag met een boek in de hand</item>
+        <item quantity="other">dagen met een boek in de hand</item>
+    </plurals>
+    <plurals name="recap_streak_sub">
+        <item quantity="one">Je langste reeks: %1$d dag.</item>
+        <item quantity="other">Je langste reeks: %1$d dagen achter elkaar.</item>
+    </plurals>
+    <string name="recap_books_title">Dit jaar las je uit</string>
+    <plurals name="recap_books_caption">
+        <item quantity="one">boek</item>
+        <item quantity="other">boeken</item>
+    </plurals>
+    <plurals name="recap_books_sub">
+        <item quantity="one">In totaal begon je aan %1$d boek.</item>
+        <item quantity="other">In totaal begon je aan %1$d boeken.</item>
+    </plurals>
+    <string name="recap_top_book_title">Je meest gelezen boek</string>
+    <string name="recap_top_book_sub">%1$s samen</string>
+    <string name="recap_top_list_title">Je topboeken</string>
+    <string name="recap_taste_title">Jouw smaak</string>
+    <string name="recap_genre_label">Favoriet genre</string>
+    <string name="recap_author_label">Meest gelezen auteur</string>
+    <string name="recap_rhythm_title">Jouw leesritme</string>
+    <string name="recap_busiest_month">%1$s was je drukste maand.</string>
+    <string name="recap_favourite_day">Je las het meest op %1$s.</string>
+    <string name="recap_type_title">Jij bent</string>
+    <string name="recap_type_consistent">De Vaste Lezer</string>
+    <string name="recap_type_consistent_d">Je las op %1$d verschillende dagen. Dat is een echte gewoonte.</string>
+    <string name="recap_type_marathoner">De Marathonlezer</string>
+    <string name="recap_type_marathoner_d">Lange sessies en diepe concentratie: jij gaat er goed voor zitten.</string>
+    <string name="recap_type_early_bird">De Vroege Vogel</string>
+    <string name="recap_type_early_bird_d">Het grootste deel van je lezen doe je voor de middag.</string>
+    <string name="recap_type_daytime">De Middaglezer</string>
+    <string name="recap_type_daytime_d">De middag is jouw leesuur.</string>
+    <string name="recap_type_evening">De Avondlezer</string>
+    <string name="recap_type_evening_d">Je ontspant met een boek als de dag voorbij is.</string>
+    <string name="recap_type_night_owl">De Nachtuil</string>
+    <string name="recap_type_night_owl_d">Het meeste lezen doe je als het donker is.</string>
+    <string name="recap_outro_title">Dat was het dan</string>
+    <string name="recap_outro_body">Bedankt voor het lezen met Grimreader. Tot in %1$d!</string>
+    <string name="recap_empty_title">Nog niet gelezen in %1$d</string>
+    <string name="recap_empty_body">Lees een stukje en je overzicht vult zich. Het blijft hier tot en met januari.</string>
+    <string name="secret_special_title">Speciale functies</string>
+    <string name="secret_recap">Jaaroverzicht</string>
+    <string name="secret_recap_body">Auto toont het cadeau naast je foto in december en januari. Altijd toont het het hele jaar; Verberg haalt het weg.</string>
+    <string name="secret_recap_always">Altijd tonen</string>
+    <string name="secret_recap_hide">Verberg</string>
+    <string name="secret_recap_open">Open het overzicht nu</string>
+    <string name="secret_badges_title">Prestaties</string>
+    <string name="channel_recap">Jaaroverzicht</string>
+    <string name="channel_recap_d">Een wekelijkse herinnering in december en januari, tot je je leesjaaroverzicht hebt geopend</string>
+    <string name="recap_nudge_title_a">We hebben een verrassing voor je 🎁</string>
+    <string name="recap_nudge_text_a">Bekijk het overzicht van jouw leesjaar.</string>
+    <string name="recap_nudge_title_b">Pssst… er wacht een verrassing op je 🎁</string>
+    <string name="recap_nudge_text_b">Open gauw de app!</string>
+    <string name="secret_recap_nudge">Stuur de herinnering nu</string>
+
+    <!-- Proxy / tunnel access (issue #35) -->
+    <string name="gw_title">Achter een proxy of tunnel?</string>
+    <string name="gw_toggle_hint">Toegangstoken of clientcertificaat</string>
+    <string name="gw_intro">Alleen nodig als je server achter bijvoorbeeld Cloudflare Tunnel, Pangolin of een proxy staat die een eigen toegangstoken of clientcertificaat vraagt. Laat dit anders leeg.</string>
+    <string name="gw_headers">Extra request-headers</string>
+    <string name="gw_headers_body">Wordt met elk verzoek naar je Grimmory-server meegestuurd, en naar geen enkele andere site. De waarden worden versleuteld op dit apparaat bewaard.</string>
+    <string name="gw_header_name">Headernaam</string>
+    <string name="gw_header_value">Waarde</string>
+    <string name="gw_add_header">Header toevoegen</string>
+    <string name="gw_remove_header">Header verwijderen</string>
+    <string name="gw_show_value">Waarde tonen</string>
+    <string name="gw_hide_value">Waarde verbergen</string>
+    <string name="gw_incomplete">Headers zonder waarde worden niet verstuurd.</string>
+    <string name="gw_problem_empty">Vul een headernaam in.</string>
+    <string name="gw_problem_name">Gebruik in de naam alleen letters, cijfers en streepjes.</string>
+    <string name="gw_problem_reserved">Grimreader gebruikt deze header zelf, kies een andere naam.</string>
+    <string name="gw_problem_value">De waarde mag alleen gewone tekens bevatten, geen regeleinden.</string>
+    <string name="gw_problem_duplicate">Deze header staat al in de lijst.</string>
+    <string name="gw_cert">Clientcertificaat (mTLS)</string>
+    <string name="gw_cert_body">Voor servers die alleen apparaten met een certificaat toelaten. Kies een .p12- of .pfx-bestand; het wordt versleuteld op dit apparaat bewaard en alleen aangeboden aan servers die erom vragen.</string>
+    <string name="gw_cert_choose">Certificaatbestand kiezen</string>
+    <string name="gw_cert_replace">Vervangen</string>
+    <string name="gw_cert_remove">Verwijderen</string>
+    <string name="gw_cert_valid_until">Geldig tot %1$s</string>
+    <string name="gw_cert_expired">Verlopen op %1$s</string>
+    <string name="gw_cert_password_title">Wachtwoord van het certificaat</string>
+    <string name="gw_cert_password_body">Vul het wachtwoord van dit bestand in. Laat het leeg als er geen is.</string>
+    <string name="gw_cert_import">Toevoegen</string>
+    <string name="gw_cert_err_password">Met dat wachtwoord gaat het bestand niet open.</string>
+    <string name="gw_cert_err_file">Dit is geen certificaatbestand (.p12 of .pfx).</string>
+    <string name="gw_cert_err_nokey">Het bestand bevat geen privésleutel, die is nodig om te bewijzen dat het certificaat van jou is.</string>
+    <string name="gw_cert_err_large">Dat bestand is te groot voor een certificaat.</string>
+    <string name="gw_row_title">Proxy, tokens &amp; certificaat</string>
+    <string name="gw_row_none">Niet in gebruik</string>
+    <string name="gw_row_cert">certificaat</string>
+    <plurals name="gw_row_headers">
+        <item quantity="one">%1$d header</item>
+        <item quantity="other">%1$d headers</item>
+    </plurals>
+    <string name="err_gateway_blocked">Het adres antwoordt, maar niet zoals Grimmory. Waarschijnlijk blokkeert een proxy of tunnel voor de server het verzoek: controleer het toegangstoken of clientcertificaat onder \"Achter een proxy of tunnel?\".</string>
+    <string name="err_client_cert">De beveiligde verbinding is geweigerd. Vraagt de server om een clientcertificaat, voeg dan het jouwe toe onder \"Achter een proxy of tunnel?\".</string>
+    <string name="theme_ember">Gloed</string>
+    <string name="theme_cocoa">Cacao</string>
+    <string name="theme_amber">Amber</string>
+    <string name="theme_custom">Eigen</string>
+    <string name="dark_page_colour">Donkere paginakleur</string>
+    <string name="theme_edit_colours">Kleuren aanpassen</string>
+    <string name="theme_colour_bg">Achtergrond</string>
+    <string name="theme_colour_text">Tekst</string>
+    <string name="theme_colour_link">Links</string>
+    <string name="theme_hex_hint">Hexkleur, zoals #2A1A14</string>
+    <string name="theme_low_contrast">Laag contrast: de tekst is mogelijk moeilijk te lezen.</string>
+    <string name="engine_foliate">Foliate</string>
+    <string name="engine_readium">Readium</string>
+    <string name="reader_engine">Leesengine</string>
+    <string name="reader_engine_hint">Foliate is de oorspronkelijke lezer. Readium is een alternatief dat ook pdf leest. Pdf-boeken gebruiken altijd Readium.</string>
+    <string name="reader_engine_reopen">Open het boek opnieuw om van engine te wisselen.</string>
+    <string name="reader_engine_pdf">Pdf-bestanden openen altijd met Readium.</string>
+    <string name="tap_zones">Tikzones</string>
+    <string name="tap_zones_hint">Tik op een zone om te kiezen wat een tik daar doet.</string>
+    <string name="tap_zones_locked">De middelste zone opent altijd het menu, zodat je altijd uit het boek of bij de instellingen kunt komen.</string>
+    <string name="tap_zones_reset">Standaard herstellen</string>
+    <string name="tapa_menu">Menu</string>
+    <string name="tapa_next">Volgende pagina</string>
+    <string name="tapa_prev">Vorige pagina</string>
+    <string name="tapa_bookmark">Bladwijzer</string>
+    <string name="tapa_contents">Inhoud</string>
+    <string name="tapa_search">Zoeken</string>
+    <string name="tapa_display">Weergave</string>
+    <string name="tapa_none">Niets</string>
 </resources>

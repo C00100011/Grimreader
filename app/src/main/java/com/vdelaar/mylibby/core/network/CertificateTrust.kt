@@ -28,7 +28,7 @@ fun X509Certificate.sha256(): String =
  * A certificate is accepted only if the system trusts it or its exact fingerprint was approved by the user;
  * nothing else is ever let through.
  */
-class PinnedTrust(private val pins: () -> Set<String>) {
+class PinnedTrust(private val pins: () -> Set<String>, private val keyManagers: Array<javax.net.ssl.KeyManager>? = null) {
 
     private val system: X509TrustManager = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).run {
         init(null as KeyStore?)
@@ -51,7 +51,28 @@ class PinnedTrust(private val pins: () -> Set<String>) {
         override fun getAcceptedIssuers(): Array<X509Certificate> = system.acceptedIssuers
     }
 
-    val sslSocketFactory = SSLContext.getInstance("TLS").apply { init(null, arrayOf<TrustManager>(trustManager), null) }.socketFactory
+    private fun newContext(): SSLContext = SSLContext.getInstance("TLS").apply { init(keyManagers, arrayOf<TrustManager>(trustManager), null) }
+
+    @Volatile private var context = newContext()
+
+    /** Always creates sockets from the current context, so [resetSessions] reaches clients that were built earlier. */
+    val sslSocketFactory: javax.net.ssl.SSLSocketFactory = object : javax.net.ssl.SSLSocketFactory() {
+        private val f get() = context.socketFactory
+        override fun getDefaultCipherSuites(): Array<String> = f.defaultCipherSuites
+        override fun getSupportedCipherSuites(): Array<String> = f.supportedCipherSuites
+        override fun createSocket(s: java.net.Socket?, host: String?, port: Int, autoClose: Boolean): java.net.Socket = f.createSocket(s, host, port, autoClose)
+        override fun createSocket(host: String?, port: Int): java.net.Socket = f.createSocket(host, port)
+        override fun createSocket(host: String?, port: Int, localHost: java.net.InetAddress?, localPort: Int): java.net.Socket = f.createSocket(host, port, localHost, localPort)
+        override fun createSocket(host: java.net.InetAddress?, port: Int): java.net.Socket = f.createSocket(host, port)
+        override fun createSocket(address: java.net.InetAddress?, port: Int, localAddress: java.net.InetAddress?, localPort: Int): java.net.Socket = f.createSocket(address, port, localAddress, localPort)
+        override fun createSocket(): java.net.Socket = f.createSocket()
+    }
+
+    /**
+     * Forgets resumable TLS sessions. A session remembers the client certificate it was set up with, so after the
+     * certificate was replaced or removed, resuming one would keep using the old identity.
+     */
+    fun resetSessions() { context = newContext() }
 
     /** The normal host name check; for a confirmed certificate the fingerprint match replaces it (home servers are often reached by IP). */
     val hostnameVerifier = HostnameVerifier { host: String, session: SSLSession ->

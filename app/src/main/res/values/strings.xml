@@ -495,7 +495,7 @@
     <string name="tab_lib_series">Series</string>
     <string name="tab_lib_shelves">Shelves</string>
     <string name="tab_profile">Profile</string>
-    <string name="tap_edges">Tap edges to turn pages</string>
+    <string name="tap_edges">Use tap zones</string>
     <string name="text_size">Text size</string>
     <string name="theme">Theme</string>
     <string name="theme_amoled">AMOLED</string>
@@ -519,7 +519,7 @@
     <string name="unknown_error">unknown error</string>
     <string name="use_api_key">Use an API key instead</string>
     <string name="username">Username</string>
-    <string name="version_line">Version %1$s · Reader engine: foliate-js (MIT)</string>
+    <string name="version_line">Version %1$s · Reader engines: foliate-js (MIT), Readium (BSD-3-Clause)</string>
     <string name="voice_download">" · download"</string>
     <string name="voice_label">%1$s · Voice %2$s · %3$s%4$s</string>
     <string name="voice_online">" · online"</string>
@@ -663,6 +663,10 @@
     <string name="libs_group_android">Android platform</string>
     <string name="libs_group_network">Network and language</string>
     <string name="libs_group_content">Content</string>
+    <string name="lib_readium">The alternative reader engine, for EPUB and PDF.</string>
+    <string name="lib_pdfviewer">Shows PDF pages on screen.</string>
+    <string name="lib_pdfium_android">Android bindings for PDFium.</string>
+    <string name="lib_pdfium">Google\'s PDF rendering library.</string>
     <string name="lib_foliate">Renders EPUB, MOBI, AZW3, FB2 and CBZ; the same engine as the Grimmory web reader.</string>
     <string name="lib_zipjs">Reads the ZIP container of books inside the reader.</string>
     <string name="lib_fflate">Fast decompression used by the reader.</string>
@@ -801,7 +805,7 @@
     <string name="trusted_certs_clear">Remove all</string>
     <string name="library_empty_local">No books yet. Tap the file icon above to import an EPUB from this device.</string>
     <string name="secret_title">Secret menu</string>
-    <string name="secret_body">You found it. Force a profile achievement on or off; Auto uses your real reading stats.</string>
+    <string name="secret_body">You found it. Special functions first; below them you can force a profile achievement on or off. Auto uses your real reading stats.</string>
     <string name="secret_auto">Auto</string>
     <string name="secret_on">Unlocked</string>
     <string name="secret_off">Locked</string>
@@ -1218,4 +1222,154 @@
         <item quantity="one">%1$d shelf</item>
         <item quantity="other">%1$d shelves</item>
     </plurals>
+
+    <!-- Year recap -->
+    <string name="recap_gift_cd">Your %1$d reading recap</string>
+    <string name="recap_close">Close</string>
+    <string name="recap_intro_kicker">Grimreader Wrapped</string>
+    <string name="recap_intro_title">Your %1$d in books</string>
+    <string name="recap_intro_sub">Ready to look back on your reading year?</string>
+    <string name="recap_tap_hint">Tap to continue</string>
+    <string name="recap_time_title">You spent</string>
+    <plurals name="recap_hours_caption">
+        <item quantity="one">hour reading</item>
+        <item quantity="other">hours reading</item>
+    </plurals>
+    <plurals name="recap_minutes_caption">
+        <item quantity="one">minute reading</item>
+        <item quantity="other">minutes reading</item>
+    </plurals>
+    <plurals name="recap_time_sub">
+        <item quantity="one">In %1$d session lasting %2$s.</item>
+        <item quantity="other">Over %1$d sessions. Your longest lasted %2$s.</item>
+    </plurals>
+    <string name="recap_days_title">You showed up on</string>
+    <plurals name="recap_days_caption">
+        <item quantity="one">day with a book in hand</item>
+        <item quantity="other">days with a book in hand</item>
+    </plurals>
+    <plurals name="recap_streak_sub">
+        <item quantity="one">Your longest streak: %1$d day.</item>
+        <item quantity="other">Your longest streak: %1$d days in a row.</item>
+    </plurals>
+    <string name="recap_books_title">This year you finished</string>
+    <plurals name="recap_books_caption">
+        <item quantity="one">book</item>
+        <item quantity="other">books</item>
+    </plurals>
+    <plurals name="recap_books_sub">
+        <item quantity="one">You opened %1$d book in total.</item>
+        <item quantity="other">You opened %1$d books in total.</item>
+    </plurals>
+    <string name="recap_top_book_title">Your most-read book</string>
+    <string name="recap_top_book_sub">%1$s together</string>
+    <string name="recap_top_list_title">Your top books</string>
+    <string name="recap_taste_title">Your taste</string>
+    <string name="recap_genre_label">Favourite genre</string>
+    <string name="recap_author_label">Most-read author</string>
+    <string name="recap_rhythm_title">Your reading rhythm</string>
+    <string name="recap_busiest_month">%1$s was your busiest month.</string>
+    <string name="recap_favourite_day">You read most on %1$s.</string>
+    <string name="recap_type_title">You are</string>
+    <string name="recap_type_consistent">The Regular</string>
+    <string name="recap_type_consistent_d">You read on %1$d different days. That is a real habit.</string>
+    <string name="recap_type_marathoner">The Marathoner</string>
+    <string name="recap_type_marathoner_d">Long sittings and deep immersion: you settle in for the long haul.</string>
+    <string name="recap_type_early_bird">The Early Bird</string>
+    <string name="recap_type_early_bird_d">Most of your reading happens before noon.</string>
+    <string name="recap_type_daytime">The Daytimer</string>
+    <string name="recap_type_daytime_d">The afternoon is your reading hour.</string>
+    <string name="recap_type_evening">The Evening Reader</string>
+    <string name="recap_type_evening_d">You unwind with a book once the day is done.</string>
+    <string name="recap_type_night_owl">The Night Owl</string>
+    <string name="recap_type_night_owl_d">Most of your reading happens after dark.</string>
+    <string name="recap_outro_title">That\'s a wrap</string>
+    <string name="recap_outro_body">Thank you for reading with Grimreader. See you in %1$d!</string>
+    <string name="recap_empty_title">No reading in %1$d yet</string>
+    <string name="recap_empty_body">Read a little and your recap will fill up. It stays here through January.</string>
+    <string name="secret_special_title">Special functions</string>
+    <string name="secret_recap">Year recap</string>
+    <string name="secret_recap_body">Auto shows the gift next to your photo in December and January. Always shows it all year; Hide removes it.</string>
+    <string name="secret_recap_always">Always show</string>
+    <string name="secret_recap_hide">Hide</string>
+    <string name="secret_recap_open">Open the recap now</string>
+    <string name="secret_badges_title">Achievements</string>
+    <string name="channel_recap">Year recap</string>
+    <string name="channel_recap_d">A weekly nudge in December and January until you have opened your reading year recap</string>
+    <string name="recap_nudge_title_a">We have a surprise for you 🎁</string>
+    <string name="recap_nudge_text_a">Check out your reading year recap.</string>
+    <string name="recap_nudge_title_b">Psst… a surprise is waiting for you 🎁</string>
+    <string name="recap_nudge_text_b">Open the app soon!</string>
+    <string name="secret_recap_nudge">Send the reminder now</string>
+
+    <!-- Proxy / tunnel access (issue #35) -->
+    <string name="gw_title">Behind a proxy or tunnel?</string>
+    <string name="gw_toggle_hint">Access token or client certificate</string>
+    <string name="gw_intro">Only needed when your server sits behind something like Cloudflare Tunnel, Pangolin or a proxy that wants its own access token or client certificate. Leave this empty otherwise.</string>
+    <string name="gw_headers">Extra request headers</string>
+    <string name="gw_headers_body">Sent with every request to your Grimmory server, and to no other site. The values are stored encrypted on this device.</string>
+    <string name="gw_header_name">Header name</string>
+    <string name="gw_header_value">Value</string>
+    <string name="gw_add_header">Add header</string>
+    <string name="gw_remove_header">Remove header</string>
+    <string name="gw_show_value">Show value</string>
+    <string name="gw_hide_value">Hide value</string>
+    <string name="gw_incomplete">Headers without a value are not sent.</string>
+    <string name="gw_problem_empty">Enter a header name.</string>
+    <string name="gw_problem_name">Use only letters, digits and dashes in the name.</string>
+    <string name="gw_problem_reserved">Grimreader uses this header itself, pick another name.</string>
+    <string name="gw_problem_value">The value can only contain plain characters, no line breaks.</string>
+    <string name="gw_problem_duplicate">This header is already in the list.</string>
+    <string name="gw_cert">Client certificate (mTLS)</string>
+    <string name="gw_cert_body">For servers that only accept devices with a certificate. Choose a .p12 or .pfx file; it is stored encrypted on this device and only offered to servers that ask for one.</string>
+    <string name="gw_cert_choose">Choose certificate file</string>
+    <string name="gw_cert_replace">Replace</string>
+    <string name="gw_cert_remove">Remove</string>
+    <string name="gw_cert_valid_until">Valid until %1$s</string>
+    <string name="gw_cert_expired">Expired on %1$s</string>
+    <string name="gw_cert_password_title">Certificate password</string>
+    <string name="gw_cert_password_body">Enter the password of this file. Leave it empty if it has none.</string>
+    <string name="gw_cert_import">Add</string>
+    <string name="gw_cert_err_password">That password doesn\'t open the file.</string>
+    <string name="gw_cert_err_file">This isn\'t a certificate file (.p12 or .pfx).</string>
+    <string name="gw_cert_err_nokey">The file has no private key, which is needed to prove the certificate is yours.</string>
+    <string name="gw_cert_err_large">That file is too large to be a certificate.</string>
+    <string name="gw_row_title">Proxy, tokens &amp; certificate</string>
+    <string name="gw_row_none">Not used</string>
+    <string name="gw_row_cert">certificate</string>
+    <plurals name="gw_row_headers">
+        <item quantity="one">%1$d header</item>
+        <item quantity="other">%1$d headers</item>
+    </plurals>
+    <string name="err_gateway_blocked">The address answered, but not like Grimmory. A proxy or tunnel in front of the server is probably blocking the request: check the access token or client certificate under \"Behind a proxy or tunnel?\".</string>
+    <string name="err_client_cert">The secure connection was refused. If the server asks for a client certificate, add yours under \"Behind a proxy or tunnel?\".</string>
+    <string name="theme_ember">Ember</string>
+    <string name="theme_cocoa">Cocoa</string>
+    <string name="theme_amber">Amber</string>
+    <string name="theme_custom">Custom</string>
+    <string name="dark_page_colour">Dark page colour</string>
+    <string name="theme_edit_colours">Edit colours</string>
+    <string name="theme_colour_bg">Background</string>
+    <string name="theme_colour_text">Text</string>
+    <string name="theme_colour_link">Links</string>
+    <string name="theme_hex_hint">Hex colour, like #2A1A14</string>
+    <string name="theme_low_contrast">Low contrast: the text may be hard to read.</string>
+    <string name="engine_foliate">Foliate</string>
+    <string name="engine_readium">Readium</string>
+    <string name="reader_engine">Reader engine</string>
+    <string name="reader_engine_hint">Foliate is the original reader. Readium is an alternative that also reads PDF. PDF books always use Readium.</string>
+    <string name="reader_engine_reopen">Reopen the book to switch engine.</string>
+    <string name="reader_engine_pdf">PDF files always open with Readium.</string>
+    <string name="tap_zones">Tap zones</string>
+    <string name="tap_zones_hint">Tap a zone to choose what a tap there does.</string>
+    <string name="tap_zones_locked">The middle zone always opens the menu, so you can get out of the book or to the settings.</string>
+    <string name="tap_zones_reset">Reset to default</string>
+    <string name="tapa_menu">Menu</string>
+    <string name="tapa_next">Next page</string>
+    <string name="tapa_prev">Previous page</string>
+    <string name="tapa_bookmark">Bookmark</string>
+    <string name="tapa_contents">Contents</string>
+    <string name="tapa_search">Search</string>
+    <string name="tapa_display">Display</string>
+    <string name="tapa_none">Nothing</string>
 </resources>

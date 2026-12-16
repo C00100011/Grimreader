@@ -50,6 +50,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -79,12 +80,16 @@ import com.vdelaar.mylibby.core.datastore.PageFlow
 import com.vdelaar.mylibby.core.datastore.ReaderFont
 import com.vdelaar.mylibby.core.datastore.ReaderSettings
 import com.vdelaar.mylibby.core.datastore.ReaderTheme
+import com.vdelaar.mylibby.core.datastore.colors
+import com.vdelaar.mylibby.core.datastore.contrastRatio
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReaderSettingsSheet(settings: ReaderSettings, update: ((ReaderSettings) -> ReaderSettings) -> Unit, onDismiss: () -> Unit) {
+fun ReaderSettingsSheet(settings: ReaderSettings, update: ((ReaderSettings) -> ReaderSettings) -> Unit, openEngine: com.vdelaar.mylibby.core.datastore.ReaderEngine? = null, pdf: Boolean = false, onDismiss: () -> Unit) {
     var showInfo by rememberSaveable { mutableStateOf(false) }
+    var showZones by rememberSaveable { mutableStateOf(false) }
     if (showInfo) ReaderInfoSheet(settings, update, onDismiss = { showInfo = false })
+    if (showZones) TapZonesSheet(settings, update, onDismiss = { showZones = false })
     ModalBottomSheet(onDismissRequest = onDismiss, scrimColor = Color.Black.copy(alpha = .2f)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding()) {
             // Font size
@@ -95,26 +100,21 @@ fun ReaderSettingsSheet(settings: ReaderSettings, update: ((ReaderSettings) -> R
                 FilledTonalIconButton(onClick = { update { it.copy(fontSizePx = (it.fontSizePx + 1).coerceAtMost(40)) } }) { Icon(Icons.Rounded.Add, stringResource(R.string.larger_text)) }
             }
             Spacer(Modifier.height(16.dp))
+            EngineChoice(settings, update, openEngine, pdf)
 
             // Page colour
             Text(stringResource(R.string.page_colour), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(ReaderTheme.entries) { t ->
-                    val selected = settings.theme == t
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { update { it.copy(theme = t) } }.padding(4.dp)) {
-                        Box(
-                            Modifier.size(52.dp).clip(CircleShape).background(Color(t.bg))
-                                .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) { Text("Aa", color = Color(t.fg), fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold) }
-                        Text(stringResource(t.label), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
-                    }
-                }
-            }
+            ThemeSwatches(ReaderTheme.entries, settings.theme, settings) { t -> update { it.copy(theme = t) } }
+            if (settings.theme == ReaderTheme.CUSTOM) CustomColours(settings, update)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                 Text(stringResource(R.string.dark_at_night), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 Switch(settings.followSystemDark, { v -> update { it.copy(followSystemDark = v) } })
+            }
+            if (settings.followSystemDark) {
+                Text(stringResource(R.string.dark_page_colour), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                ThemeSwatches(ReaderTheme.entries.filter { it == ReaderTheme.CUSTOM || it.dark }, settings.darkTheme, settings) { t -> update { it.copy(darkTheme = t) } }
+                if (settings.darkTheme == ReaderTheme.CUSTOM && settings.theme != ReaderTheme.CUSTOM) CustomColours(settings, update)
             }
             Spacer(Modifier.height(16.dp))
 
@@ -172,6 +172,10 @@ fun ReaderSettingsSheet(settings: ReaderSettings, update: ((ReaderSettings) -> R
             ToggleRow(stringResource(R.string.justify_text), settings.justify) { v -> update { it.copy(justify = v) } }
             ToggleRow(stringResource(R.string.hyphenation), settings.hyphenate) { v -> update { it.copy(hyphenate = v) } }
             ToggleRow(stringResource(R.string.two_pages_wide), settings.twoColumnsOnWide) { v -> update { it.copy(twoColumnsOnWide = v) } }
+            ToggleRow(stringResource(R.string.tap_edges), settings.tapToTurn) { v -> update { it.copy(tapToTurn = v) } }
+            if (settings.tapToTurn) {
+                TextButton(onClick = { showZones = true }, modifier = Modifier.padding(bottom = 4.dp)) { Text(stringResource(R.string.tap_zones)) }
+            }
             Spacer(Modifier.height(8.dp))
             HorizontalDivider()
             Row(
@@ -326,3 +330,81 @@ private val GuidePalettes = listOf(
     0xFF15803D to 0xFFA16207,
     0xFF6D28D9 to 0xFF0369A1,
 )
+
+
+@Composable
+private fun ThemeSwatches(themes: List<ReaderTheme>, selected: ReaderTheme, settings: ReaderSettings, onPick: (ReaderTheme) -> Unit) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(themes) { t ->
+            val c = t.colors(settings)
+            val isSelected = selected == t
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { onPick(t) }.padding(4.dp)) {
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(Color(c.bg))
+                        .border(if (isSelected) 3.dp else 1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Text("Aa", color = Color(c.fg), fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold) }
+                Text(stringResource(t.label), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+/** Hex fields for the background, text and link colour of the custom theme, with a contrast warning. */
+@Composable
+private fun CustomColours(settings: ReaderSettings, update: ((ReaderSettings) -> ReaderSettings) -> Unit) {
+    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.theme_edit_colours), style = MaterialTheme.typography.labelLarge)
+        HexField(R.string.theme_colour_bg, settings.customBg) { v -> update { it.copy(customBg = v) } }
+        HexField(R.string.theme_colour_text, settings.customFg) { v -> update { it.copy(customFg = v) } }
+        HexField(R.string.theme_colour_link, settings.customLink) { v -> update { it.copy(customLink = v) } }
+        if (contrastRatio(settings.customBg, settings.customFg) < 4.5) {
+            Text(stringResource(R.string.theme_low_contrast), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+private fun parseHex(text: String): Long? {
+    val h = text.trim().removePrefix("#")
+    if (h.length != 6 || !h.all { it in "0123456789abcdefABCDEF" }) return null
+    return 0xFF000000 or h.toLong(16)
+}
+
+@Composable
+private fun HexField(@androidx.annotation.StringRes label: Int, value: Long, onValid: (Long) -> Unit) {
+    var text by rememberSaveable(value) { mutableStateOf("#%06X".format(value and 0xFFFFFF)) }
+    val valid = parseHex(text) != null
+    OutlinedTextField(
+        value = text,
+        onValueChange = { t -> text = t; parseHex(t)?.let(onValid) },
+        label = { Text(stringResource(label)) },
+        isError = !valid,
+        supportingText = if (valid) null else ({ Text(stringResource(R.string.theme_hex_hint)) }),
+        singleLine = true,
+        leadingIcon = { Box(Modifier.size(20.dp).clip(CircleShape).background(Color(parseHex(text) ?: value)).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)) },
+        keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+
+/** Which engine opens EPUB books. It takes effect the next time a book is opened. */
+@Composable
+fun EngineChoice(settings: ReaderSettings, update: ((ReaderSettings) -> ReaderSettings) -> Unit, openEngine: com.vdelaar.mylibby.core.datastore.ReaderEngine? = null, pdf: Boolean = false) {
+    val engines = com.vdelaar.mylibby.core.datastore.ReaderEngine.entries
+    Text(stringResource(R.string.reader_engine), style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(8.dp))
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        engines.forEachIndexed { i, e ->
+            SegmentedButton(
+                selected = if (pdf) e == com.vdelaar.mylibby.core.datastore.ReaderEngine.READIUM else settings.engine == e,
+                enabled = !pdf,
+                onClick = { update { it.copy(engine = e) } },
+                shape = SegmentedButtonDefaults.itemShape(i, engines.size),
+            ) { Text(stringResource(e.label)) }
+        }
+    }
+    val note = if (pdf) R.string.reader_engine_pdf else if (openEngine != null && openEngine != settings.engine) R.string.reader_engine_reopen else R.string.reader_engine_hint
+    Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+    Spacer(Modifier.height(16.dp))
+}

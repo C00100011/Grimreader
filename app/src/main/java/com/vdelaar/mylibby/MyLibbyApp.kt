@@ -27,6 +27,7 @@ class MyLibbyApp : Application(), SingletonImageLoader.Factory {
         com.vdelaar.mylibby.core.AppStrings.context = com.vdelaar.mylibby.core.AppLanguage.wrap(this, container.settings.app.value.language)
         Notifications.createChannels(this)
         ReminderScheduler.schedule(this, container.settings.goal.value)
+        com.vdelaar.mylibby.notifications.RecapNudgeScheduler.schedule(this)
         if (container.tokens.accessToken != null) {
             container.sync.schedulePeriodic()
             container.sync.requestSync()

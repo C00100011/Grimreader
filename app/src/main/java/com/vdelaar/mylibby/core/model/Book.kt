@@ -48,7 +48,7 @@ data class Book(
         get() = language?.lowercase()?.let { it.startsWith("nl") || it.startsWith("dut") || it.contains("dutch") || it.contains("nederlands") } == true
 
     companion object {
-        val READABLE_TYPES = setOf("EPUB", "MOBI", "AZW3", "AZW", "FB2", "CBZ", "CBX")
+        val READABLE_TYPES = setOf("EPUB", "MOBI", "AZW3", "AZW", "FB2", "CBZ", "CBX", "PDF")
     }
 }
 

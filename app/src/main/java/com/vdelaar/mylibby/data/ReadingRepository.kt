@@ -43,9 +43,10 @@ class ReadingRepository(
         val local = db.progress().get(bookId)
         // Local-only books never talk to Grimmory.
         val server = if (bookId < 0) null else runCatching { api.grimmory().bookProgress(bookId) }.getOrNull()
-        val serverCfi = server?.epubProgress?.cfi
-        val serverTime = parseInstant(server?.epubProgress?.updatedAt ?: server?.lastReadTime)
-        val serverPercent = server?.epubProgress?.percentage ?: server?.readProgress ?: 0f
+        // A PDF has no CFI: its position is the page, which this app also keeps as "pdf:<page>" so the two compare equal.
+        val serverCfi = server?.epubProgress?.cfi ?: server?.pdfProgress?.page?.let { "pdf:$it" }
+        val serverTime = parseInstant(server?.epubProgress?.updatedAt ?: server?.pdfProgress?.updatedAt ?: server?.lastReadTime)
+        val serverPercent = server?.epubProgress?.percentage ?: server?.pdfProgress?.percentage ?: server?.readProgress ?: 0f
         val base = when {
             local?.cfi == null && serverCfi != null -> StartPosition(serverCfi, serverPercent, fromServer = true, serverNewer = false)
             local?.cfi != null && serverCfi != null && serverTime != null &&
@@ -59,7 +60,7 @@ class ReadingRepository(
         // A Kobo or KOReader keeps its own position; the furthest of the readers wins.
         val action = reconcileProgress(
             localPercent = local?.percent, localDirty = local?.dirty == true, canPush = local?.bookFileId != null,
-            serverOverall = server.readProgress, serverWeb = server.epubProgress?.percentage,
+            serverOverall = server.readProgress, serverWeb = server.epubProgress?.percentage ?: server.pdfProgress?.percentage,
             lastReassertAt = settings.syncStatus.value.reasserted[bookId], now = System.currentTimeMillis(),
         )
         when (action) {
@@ -116,14 +117,21 @@ class ReadingRepository(
 
     internal suspend fun pushOne(p: ProgressEntity): Boolean {
         val fileId = p.bookFileId ?: return true.also { db.progress().markClean(p.bookId, p.updatedAt) }
+        // What goes to the server depends on the reader that wrote the position: a CFI (Foliate), a page (PDF), or
+        // nothing exact (Readium has no CFIs, so an EPUB read with it syncs as a percentage and its chapter).
+        val (positionData, positionHref) = when {
+            p.cfi?.startsWith(PDF_PREFIX) == true -> p.cfi.removePrefix(PDF_PREFIX) to null
+            p.cfi?.startsWith(READIUM_PREFIX) == true -> null to p.href
+            else -> p.cfi to p.href
+        }
         return try {
             val r = api.grimmory().updateProgress(
                 p.bookId,
                 UpdateProgressRequest(
                     fileProgress = FileProgressDto(
                         bookFileId = fileId,
-                        positionData = p.cfi,
-                        positionHref = p.href,
+                        positionData = positionData,
+                        positionHref = positionHref,
                         progressPercent = (p.percent * 10f).toInt() / 10f,
                         ttsPositionCfi = p.ttsCfi,
                     )
@@ -263,7 +271,8 @@ class ReadingRepository(
         val g = runCatching { api.grimmory() }.getOrNull() ?: return
         var failed = false
         for (b in db.bookmarks().pending()) {
-            if (b.bookId < 0) {
+            // Local books, and positions only this app's Readium or PDF reader can open, never go to the server.
+            if (b.bookId < 0 || b.cfi.startsWith(READIUM_PREFIX) || b.cfi.startsWith(PDF_PREFIX)) {
                 if (b.pending == PendingAction.DELETE) db.bookmarks().delete(b.localId)
                 else db.bookmarks().upsert(b.copy(pending = PendingAction.NONE))
                 continue
@@ -308,3 +317,9 @@ fun parseInstant(s: String?): Long? {
     return runCatching { Instant.parse(s).toEpochMilli() }.getOrNull()
         ?: runCatching { java.time.LocalDateTime.parse(s).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
 }
+
+/** A position written by the PDF reader: `pdf:<page>`, the page being 1-based, as in Grimmory. */
+const val PDF_PREFIX = "pdf:"
+
+/** A position written by the Readium reader for an EPUB: `readium:<locator JSON>`. Only this app can open it. */
+const val READIUM_PREFIX = "readium:"
