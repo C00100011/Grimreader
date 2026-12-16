@@ -24,6 +24,7 @@ import org.readium.r2.streamer.PublicationOpener
 import org.readium.r2.streamer.parser.DefaultPublicationParser
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 /** Opens publications with Readium. One opener serves the whole app. */
 @OptIn(ExperimentalReadiumApi::class)
@@ -177,6 +178,30 @@ class ReadiumBook(val publication: Publication, private val file: File) {
                 otherLocations = target.cssSelector?.let { mapOf("cssSelector" to it) }.orEmpty(),
             )
         }.getOrNull()
+    }
+
+    /** The range CFI of characters [start] until [end] of the chapter [at] is in; null when it has none. */
+    suspend fun cfiFor(at: Locator, start: Int, end: Int): String? = withContext(Dispatchers.IO) {
+        runCatching { EpubArchive(file).use { it.cfiFor(TextSpan(at.href.toString(), start, end)) } }.getOrNull()
+    }
+
+    private val places = ConcurrentHashMap<String, Locator>()
+
+    /** Where the highlights with these range CFIs are drawn. One that does not fit this file is left out. */
+    suspend fun placesOf(cfis: List<String>): Map<String, Locator> = withContext(Dispatchers.IO) {
+        val missing = cfis.filterNot(places::containsKey)
+        if (missing.isNotEmpty() && !isPdf) runCatching {
+            EpubArchive(file).use { epub -> for (cfi in missing) runCatching { placeOf(epub, cfi) }.getOrNull()?.let { places[cfi] = it } }
+        }
+        places.toMap()
+    }
+
+    private fun placeOf(epub: EpubArchive, cfi: String): Locator? {
+        val quote = epub.spanOf(cfi)?.let { epub.quote(it) } ?: return null
+        val link = Url.fromDecodedPath(quote.href)?.let(publication::linkWithHref) ?: return null
+        return publication.locatorFromLink(link)
+            ?.copyWithLocations(otherLocations = mapOf("cssSelector" to quote.cssSelector))
+            ?.copy(text = Locator.Text(before = quote.before, highlight = quote.text, after = quote.after))
     }
 
     /** The locator for a stored position, or for [percent] (0..100) when there is no exact place to go to. */

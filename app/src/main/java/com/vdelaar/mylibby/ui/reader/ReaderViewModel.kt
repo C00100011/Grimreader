@@ -537,10 +537,18 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
     }
 
     /** Text selected in the Readium reader, as the selection the menu actions work on. */
-    fun onReadiumSelection(text: String, locator: org.readium.r2.shared.publication.Locator) {
+    fun onReadiumSelection(text: String, locator: org.readium.r2.shared.publication.Locator, cfi: String?) {
         val sentence = locator.text.let { (it.before.orEmpty().takeLast(120) + text + it.after.orEmpty().take(120)).trim() }
-        _state.update { it.copy(selection = SelectionEvent(locator.toJSON().toString(), text, sentence), activeAnnotation = null) }
+        _state.update { it.copy(selection = SelectionEvent(cfi ?: locator.toJSON().toString(), text, sentence), activeAnnotation = null) }
     }
+
+    fun onReadiumHighlightTap(localId: Long) {
+        markActivity()
+        _state.update { it.copy(activeAnnotation = annotations.value.firstOrNull { a -> a.localId == localId }) }
+    }
+
+    /** The selection has no place to store a highlight at, so nothing is saved. */
+    fun cannotHighlight() = _state.update { it.copy(selection = null, message = str(R.string.highlight_failed)) }
     fun toggleChrome() = _state.update { it.copy(chromeVisible = !it.chromeVisible) }
     fun hideChrome() = _state.update { it.copy(chromeVisible = false) }
     fun consumeMessage() = _state.update { it.copy(message = null) }

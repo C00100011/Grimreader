@@ -21,20 +21,28 @@ private fun steps(s: String): List<Int>? {
     return s.split('/').drop(1).map { it.toIntOrNull() ?: return null }
 }
 
+private fun parts(s: String): List<String>? =
+    s.removePrefix("epubcfi(").takeIf { it != s && it.endsWith(")") }?.dropLast(1)?.replace(ASSERTION, "")?.split(',')
+
 /** Returns null for anything unparseable; assertions, spatial/temporal suffixes and range ends are dropped. */
 fun parseCfi(s: String): Cfi? {
-    val body = s.removePrefix("epubcfi(").takeIf { it != s && it.endsWith(")") }?.dropLast(1) ?: return null
-    val parts = body.replace(ASSERTION, "").split(',')
+    val parts = parts(s) ?: return null
     // range: parent + start; the end part is irrelevant for a position
-    val start =
-        if (parts.size == 3) {
-            parts[0] + parts[1]
-        } else if (parts.size == 1) {
-            parts[0]
-        } else {
-            return null
-        }
-    val bare = start.substringBefore('~').substringBefore('@')
+    return when (parts.size) {
+        3 -> parsePoint(parts[0] + parts[1])
+        1 -> parsePoint(parts[0])
+        else -> null
+    }
+}
+
+/** Where a range CFI starts and ends; null when [s] is not a range. */
+fun parseCfiRange(s: String): Pair<Cfi, Cfi>? {
+    val parts = parts(s)?.takeIf { it.size == 3 } ?: return null
+    return (parsePoint(parts[0] + parts[1]) ?: return null) to (parsePoint(parts[0] + parts[2]) ?: return null)
+}
+
+private fun parsePoint(point: String): Cfi? {
+    val bare = point.substringBefore('~').substringBefore('@')
     val offset = bare.substringAfter(':', "").takeIf { it.isNotEmpty() }?.toIntOrNull()
     if (':' in bare && offset == null) return null
     val halves = bare.substringBefore(':').split('!')
@@ -43,6 +51,13 @@ fun parseCfi(s: String): Cfi? {
     if (spine.size != 2 || spine[0] != 6 || spine[1] % 2 != 0 || spine[1] < 2) return null
     val path = if (halves.size == 2) steps(halves[1]) ?: return null else emptyList()
     return Cfi(spine[1], path, offset)
+}
+
+/** The range CFI from [start] to [end] (in the same chapter), split where the two part, as foliate-js writes it. */
+fun formatRange(start: Cfi, end: Cfi): String {
+    val shared = start.path.dropLast(1).zip(end.path.dropLast(1)).takeWhile { (a, b) -> a == b }.size
+    fun tail(point: Cfi) = point.path.drop(shared).joinToString("") { "/$it" } + point.offset?.let { ":$it" }.orEmpty()
+    return "epubcfi(/6/${start.spineStep}!${start.path.take(shared).joinToString("") { "/$it" }},${tail(start)},${tail(end)})"
 }
 
 fun Cfi.format(): String =

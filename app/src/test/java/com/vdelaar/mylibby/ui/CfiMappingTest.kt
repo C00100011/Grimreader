@@ -3,11 +3,17 @@ package com.vdelaar.mylibby.ui
 import com.vdelaar.mylibby.ui.reader.readium.Cfi
 import com.vdelaar.mylibby.ui.reader.readium.EpubArchive
 import com.vdelaar.mylibby.ui.reader.readium.PositionTarget
+import com.vdelaar.mylibby.ui.reader.readium.TextQuote
+import com.vdelaar.mylibby.ui.reader.readium.TextSpan
 import com.vdelaar.mylibby.ui.reader.readium.cfiFor
 import com.vdelaar.mylibby.ui.reader.readium.format
 import com.vdelaar.mylibby.ui.reader.readium.parseCfi
+import com.vdelaar.mylibby.ui.reader.readium.parseCfiRange
+import com.vdelaar.mylibby.ui.reader.readium.quote
 import com.vdelaar.mylibby.ui.reader.readium.resolve
 import com.vdelaar.mylibby.ui.reader.readium.selectorOf
+import com.vdelaar.mylibby.ui.reader.readium.spanOf
+import com.vdelaar.mylibby.ui.reader.readium.textNodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -72,6 +78,44 @@ class CfiMappingTest {
         assertEquals("epubcfi(/6/4!/4/4/1:2)", it.cfiFor("c2.xhtml", null, 0.5))
         assertEquals("a selector that does not match", "epubcfi(/6/4!/4/4/1:2)", it.cfiFor("c2.xhtml", "p:matches((", 0.5))
         assertNull(it.cfiFor("missing.xhtml", null, 0.0))
+    }
+
+    // Alpha, Beta and Gamma are characters 0-5, 5-9 and 9-14 of the chapter.
+    @Test fun aHighlightIsWrittenLikeFoliateDoes() = epub().use {
+        assertEquals("epubcfi(/6/4!/4/2,/1:0,/1:5)", it.cfiFor(TextSpan("c2.xhtml", 0, 5)))
+        assertEquals("epubcfi(/6/4!/4/4,/1:1,/1:3)", it.cfiFor(TextSpan("c2.xhtml", 6, 8)))
+        assertEquals("across paragraphs", "epubcfi(/6/4!/4,/2/1:3,/6/2/1:2)", it.cfiFor(TextSpan("c2.xhtml", 3, 11)))
+        for (none in listOf(TextSpan("c2.xhtml", 3, 3), TextSpan("c2.xhtml", -1, 3), TextSpan("c2.xhtml", 3, 99), TextSpan("gone.xhtml", 0, 3))) assertNull("$none", it.cfiFor(none))
+    }
+
+    @Test fun aHighlightFromFoliateCoversItsWords() = epub().use {
+        assertEquals(TextSpan("c2.xhtml", 3, 11), it.spanOf("epubcfi(/6/4[i2]!/4,/2[a]/1:3,/6/2/1:2)"))
+        assertEquals("ends on elements", TextSpan("c2.xhtml", 5, 9), it.spanOf("epubcfi(/6/4!/4,/4,/6)"))
+        assertEquals("up to the end of the page", TextSpan("c2.xhtml", 5, 14), it.spanOf("epubcfi(/6/4!/4,/4/1:0,/8)"))
+        assertEquals(parseCfi("epubcfi(/6/4!/4/2/1:3)")!! to parseCfi("epubcfi(/6/4!/4/6/2/1:2)")!!, parseCfiRange("epubcfi(/6/4!/4,/2/1:3,/6/2/1:2)"))
+    }
+
+    @Test fun aHighlightThatDoesNotFitIsLeftOut() = epub().use {
+        for (s in listOf("epubcfi(/6/4!/4/2/1:3)", "epubcfi(/6/4!/4/2,/1:3,/1:3)", "epubcfi(/6/40!/4/2,/1:0,/1:3)", "epubcfi(/6/4!/4/40,/1:0,/1:3)", "epubcfi(/6/4!/4,/2/1:0,/40/1:3)", "readium:{}", "")) assertNull(s, it.spanOf(s))
+    }
+
+    @Test fun aQuoteTellsRepeatedWordsApart() = epub(c1 = xhtml("<p>no</p><p>Yes, no and <i>no</i> again</p>")).use {
+        assertEquals(TextQuote("c1.xhtml", ":root > :nth-child(2) > :nth-child(2)", "Yes, ", "no", " and no again"), it.quote(TextSpan("c1.xhtml", 7, 9)))
+        assertEquals(TextQuote("c1.xhtml", ":root > :nth-child(2) > :nth-child(2)", "Yes, no and ", "no ag", "ain"), it.quote(TextSpan("c1.xhtml", 14, 19)))
+        assertEquals("across paragraphs", "noYes", it.quote(TextSpan("c1.xhtml", 0, 5))!!.text)
+    }
+
+    @Test fun highlightsInTheDemoBooksRoundTrip() {
+        for (book in File("src/main/assets").walk().filter { it.extension == "epub" }) EpubArchive(book).use { b ->
+            for (href in b.spine) {
+                val text = textNodes(b.document(href)!!.selectFirst("*|body")!!).joinToString("") { it.wholeText }
+                for (start in 0 until text.length - 1 step 997) {
+                    val span = TextSpan(href, start, minOf(start + 1 + start % 400, text.length))
+                    assertEquals(span, b.spanOf(b.cfiFor(span)!!))
+                    assertEquals(text.substring(span.start, span.end), b.quote(span)!!.text)
+                }
+            }
+        }
     }
 
     @Test fun lineEndsCountLikeInABrowser() {

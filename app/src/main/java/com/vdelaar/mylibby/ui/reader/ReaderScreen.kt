@@ -291,16 +291,20 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
                         settings = settings,
                         colors = theme,
                         columns = columns,
+                        annotations = annotations,
                         events = remember(vm) {
                             object : ReadiumEvents {
                                 override fun onLocator(locator: org.readium.r2.shared.publication.Locator) = vm.onReadiumLocator(locator)
                                 override fun onTap(x: Float, y: Float) = vm.onTap(x, y)
                                 override fun onExternalLink(url: String) = vm.onReadiumLink(url)
                                 override fun onError(message: String) = Unit
-                                override fun onSelection(text: String, locator: org.readium.r2.shared.publication.Locator, action: SelectionAction) {
-                                    vm.onReadiumSelection(text, locator)
+                                override fun onHighlightTap(localId: Long) = vm.onReadiumHighlightTap(localId)
+                                override fun onSelection(text: String, locator: org.readium.r2.shared.publication.Locator, cfi: String?, action: SelectionAction) {
+                                    vm.onReadiumSelection(text, locator, cfi)
                                     when (action) {
                                         SelectionAction.LOOKUP -> vm.lookUpSelection()
+                                        SelectionAction.HIGHLIGHT -> if (cfi != null) vm.highlightSelection() else vm.cannotHighlight()
+                                        SelectionAction.NOTE -> if (cfi != null) noteForSelection = true else vm.cannotHighlight()
                                         SelectionAction.COPY -> { copy(context, text); vm.clearSelection() }
                                         SelectionAction.SHARE -> { shareQuote(context, text, vm.state.value.book?.title, vm.state.value.book?.authorLine); vm.clearSelection() }
                                         else -> vm.clearSelection()
@@ -472,7 +476,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
         onDismiss = { showSearch = false; vm.clearSearch() },
     )
     if (noteForSelection) {
-        NoteDialog(initial = "", quote = state.selection?.text, onDismiss = { noteForSelection = false }) { text ->
+        NoteDialog(initial = "", quote = state.selection?.text, onDismiss = { noteForSelection = false; if (readium != null) vm.clearSelection() }) { text ->
             vm.highlightSelection(note = text)
             noteForSelection = false
         }
