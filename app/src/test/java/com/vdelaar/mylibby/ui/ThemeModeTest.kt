@@ -3,6 +3,7 @@ package com.vdelaar.mylibby.ui
 import com.vdelaar.mylibby.core.datastore.ReaderSettings
 import com.vdelaar.mylibby.core.datastore.ReaderTheme
 import com.vdelaar.mylibby.core.datastore.ThemeMode
+import com.vdelaar.mylibby.core.datastore.colors
 import com.vdelaar.mylibby.ui.reader.effectiveTheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -18,12 +19,12 @@ class ThemeModeTest {
 
     @Test fun lightAppWithDarkPhoneKeepsALightPage() {
         val s = ReaderSettings(theme = ReaderTheme.PAPER, followSystemDark = true)
-        assertEquals(ReaderTheme.PAPER, s.effectiveTheme(ThemeMode.LIGHT.isDark(systemDark = true)))
-        assertEquals(s.darkTheme, s.effectiveTheme(ThemeMode.SYSTEM.isDark(systemDark = true)))
+        assertEquals(ReaderTheme.PAPER.colors(s), s.effectiveTheme(ThemeMode.LIGHT.isDark(systemDark = true)))
+        assertEquals(s.darkTheme.colors(s), s.effectiveTheme(ThemeMode.SYSTEM.isDark(systemDark = true)))
     }
 
     @Test fun switchOffNeverGoesDark() {
         val s = ReaderSettings(theme = ReaderTheme.PAPER, followSystemDark = false)
-        assertEquals(ReaderTheme.PAPER, s.effectiveTheme(true))
+        assertEquals(ReaderTheme.PAPER.colors(s), s.effectiveTheme(true))
     }
 }

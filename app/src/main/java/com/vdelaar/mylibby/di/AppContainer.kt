@@ -24,7 +24,9 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(context, appScope)
     val tokens = TokenStore(context)
     val db = AppDatabase.build(context)
-    val api = ApiProvider(context.applicationContext, settings, tokens)
+    /** Extra headers / a client certificate for a proxy or tunnel in front of the server (off unless configured). */
+    val gateway = com.vdelaar.mylibby.core.network.GatewayAuth(tokens)
+    val api = ApiProvider(context.applicationContext, settings, tokens, gateway)
     val sync = SyncScheduler(context)
     val auth = AuthRepository(api, tokens, settings, db)
     val library = LibraryRepository(api, db, settings, sync)
@@ -49,7 +51,7 @@ class AppContainer(context: Context) {
     val tts = TtsController(context, settings, appScope)
     val localBooks = com.vdelaar.mylibby.data.LocalBooksRepository(context, db)
     val demo = com.vdelaar.mylibby.data.DemoRepository(context, settings, localBooks)
-    val opds = com.vdelaar.mylibby.data.OpdsRepository(settings, tokens, localBooks, java.io.File(context.cacheDir, "opds")).also { o ->
+    val opds = com.vdelaar.mylibby.data.OpdsRepository(settings, tokens, localBooks, java.io.File(context.cacheDir, "opds"), gatewayClient = { b -> api.withGateway(b) }).also { o ->
         api.opdsImageClient = o.client // covers of a protected catalog need its login
     }
     val hardcover = com.vdelaar.mylibby.data.HardcoverRepository(

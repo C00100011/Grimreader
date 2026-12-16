@@ -52,6 +52,10 @@ private const val A = "apache-2.0.txt"
 private val groups = listOf(
     LibGroup(R.string.libs_group_reader, listOf(
         Lib("foliate-js", null, "MIT", R.string.lib_foliate, "John Factotum", "mit-foliate.txt"),
+        Lib("Readium Kotlin Toolkit", "3.4.0", "BSD-3-Clause", R.string.lib_readium, "Readium Foundation", "bsd3-readium.txt"),
+        Lib("AndroidPdfViewer", "3.2.8", APACHE, R.string.lib_pdfviewer, "Bartosz Schiller and contributors", A),
+        Lib("PdfiumAndroid", "1.9.8", APACHE, R.string.lib_pdfium_android, "Bartosz Schiller and contributors", A),
+        Lib("PDFium", null, "BSD-3-Clause / Apache 2.0", R.string.lib_pdfium, "The PDFium Authors", "bsd3-pdfium.txt"),
         Lib("zip.js", null, "BSD-3-Clause", R.string.lib_zipjs, "Gildas Lormeau", "bsd3-zipjs.txt"),
         Lib("fflate", null, "MIT", R.string.lib_fflate, "Arjun Barrett", "mit-fflate.txt"),
     )),

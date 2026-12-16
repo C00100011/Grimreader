@@ -34,6 +34,8 @@ class OpdsRepository(
     private val tokens: TokenStore,
     private val local: LocalBooksRepository,
     private val cacheDir: File,
+    /** Adds the proxy / tunnel settings (headers, client certificate) to the client when the catalog is on the Grimmory host. */
+    gatewayClient: (OkHttpClient.Builder) -> OkHttpClient.Builder = { it },
 ) {
     /** Adds the catalog's credentials to requests for the catalog's own host (and nobody else's). */
     val client: OkHttpClient = OkHttpClient.Builder()
@@ -41,6 +43,7 @@ class OpdsRepository(
         .readTimeout(60, TimeUnit.SECONDS)
         .addInterceptor(com.vdelaar.mylibby.core.debug.NetworkLogInterceptor("OPDS"))
         .addInterceptor(com.vdelaar.mylibby.core.network.LocalNetwork.interceptor)
+        .let(gatewayClient)
         .addInterceptor { chain ->
             val req = chain.request()
             val app = settings.app.value

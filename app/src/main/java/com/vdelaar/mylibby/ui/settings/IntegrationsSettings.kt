@@ -12,6 +12,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -121,8 +122,11 @@ private fun LibraryGroup(navigator: AppNavigator, snackbar: (String) -> Unit) {
     val grimmoryConnected = loggedIn && server.grimmoryUrl.isNotBlank() && !app.demo
     var editOpds by rememberSaveable { mutableStateOf(false) }
     var showSync by rememberSaveable { mutableStateOf(false) }
+    var showGateway by rememberSaveable { mutableStateOf(false) }
+    val gatewayState by c.gateway.state.collectAsStateWithLifecycle()
     val syncStatus by c.settings.syncStatus.collectAsStateWithLifecycle()
     if (showSync) GrimmorySyncSheet(onDismiss = { showSync = false })
+    if (showGateway) GatewaySheet(onDismiss = { showGateway = false })
 
     SettingsGroup(stringResource(R.string.int_library)) {
         GroupIntro(stringResource(R.string.int_library_body))
@@ -147,6 +151,7 @@ private fun LibraryGroup(navigator: AppNavigator, snackbar: (String) -> Unit) {
             },
         ) {
             if (grimmoryConnected) SettingsRow(stringResource(R.string.sync_row_title), syncSummary(syncStatus), Icons.Rounded.CloudSync, onClick = { showSync = true })
+            SettingsRow(stringResource(R.string.gw_row_title), gatewaySummary(gatewayState), Icons.Rounded.Lock, onClick = { showGateway = true })
             if (server.trustedCerts.isNotEmpty()) SettingsRow(stringResource(R.string.trusted_certs), stringResource(R.string.trusted_certs_body, server.trustedCerts.size), Icons.Rounded.Dns) {
                 TextButton(onClick = { scope.launch { c.settings.updateServer { it.copy(trustedCerts = emptySet()) } } }) { Text(stringResource(R.string.trusted_certs_clear)) }
             }

@@ -32,7 +32,7 @@ object VolumeKeys {
     var handler: ((up: Boolean) -> Boolean)? = null
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun attachBaseContext(newBase: android.content.Context) {
         val app = newBase.applicationContext as? MyLibbyApp
         val tag = runCatching { app?.container?.settings?.app?.value?.language }.getOrNull() ?: "system"

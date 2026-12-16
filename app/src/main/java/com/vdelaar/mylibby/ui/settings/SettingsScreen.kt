@@ -95,6 +95,7 @@ fun SettingsScreen(navigator: AppNavigator, initialPage: String? = null) {
     val scope = rememberCoroutineScope()
     val app by c.settings.app.collectAsStateWithLifecycle()
     var secretOpen by rememberSaveable { mutableStateOf(false) }
+    var showTapZones by rememberSaveable { mutableStateOf(false) }
     var pageName by rememberSaveable { mutableStateOf(initialPage) }
     val page = pageName?.let { n -> SettingsPage.entries.firstOrNull { it.name == n } }
     // Opened straight on a page (e.g. from Profile → Integrations): back leaves Settings instead of showing the overview.
@@ -107,6 +108,7 @@ fun SettingsScreen(navigator: AppNavigator, initialPage: String? = null) {
     var storage by remember { mutableLongStateOf(0L) }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+    if (showTapZones) com.vdelaar.mylibby.ui.reader.TapZonesSheet(reader, { f -> scope.launch { c.settings.updateReader(f) } }, onDismiss = { showTapZones = false })
     LaunchedEffect(Unit) { storage = c.downloads.totalBytes() }
 
     fun updateGoal(f: (com.vdelaar.mylibby.core.datastore.GoalSettings) -> com.vdelaar.mylibby.core.datastore.GoalSettings) = scope.launch {
@@ -173,6 +175,9 @@ fun SettingsScreen(navigator: AppNavigator, initialPage: String? = null) {
                     SettingsGroup(stringResource(R.string.reading)) {
                         SettingsSwitchRow(stringResource(R.string.dark_reader_night), stringResource(R.string.dark_reader_night_body), Icons.Rounded.LightMode, checked = reader.followSystemDark, onCheckedChange = { v -> scope.launch { c.settings.updateReader { it.copy(followSystemDark = v) } } })
                         SettingsSwitchRow(stringResource(R.string.tap_edges), icon = Icons.Rounded.TouchApp, checked = reader.tapToTurn, onCheckedChange = { v -> scope.launch { c.settings.updateReader { it.copy(tapToTurn = v) } } })
+                        if (reader.tapToTurn) {
+                            SettingsRow(stringResource(R.string.tap_zones), stringResource(R.string.tap_zones_hint), onClick = { showTapZones = true })
+                        }
                         SettingsSwitchRow(stringResource(R.string.volume_keys), icon = Icons.AutoMirrored.Rounded.VolumeUp, checked = reader.volumeKeysTurn, onCheckedChange = { v -> scope.launch { c.settings.updateReader { it.copy(volumeKeysTurn = v) } } })
                         SettingsSwitchRow(stringResource(R.string.keep_screen_on), checked = reader.keepScreenOn, onCheckedChange = { v -> scope.launch { c.settings.updateReader { it.copy(keepScreenOn = v) } } })
                         SettingsSwitchRow(stringResource(R.string.idle_detection), stringResource(R.string.idle_detection_body), checked = reader.idleDetection, onCheckedChange = { v -> scope.launch { c.settings.updateReader { it.copy(idleDetection = v) } } })

@@ -43,6 +43,7 @@ class ApiProvider(
     private val context: android.content.Context,
     private val settings: SettingsRepository,
     private val tokens: TokenStore,
+    private val gateway: GatewayAuth = GatewayAuth(tokens),
 ) {
     /** True when the device has any network (Wi-Fi, mobile, ethernet, VPN). */
     fun isOnline(): Boolean {
@@ -58,6 +59,8 @@ class ApiProvider(
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .applyPinnedTrust()
+            // Proxy / tunnel settings: sent per hop (so never to the host a redirect points at), and only to the Grimmory server.
+            .addNetworkInterceptor(gatewayScope.interceptor)
             // First, so failures of the interceptors below (no network) are recorded too.
             .addInterceptor(com.vdelaar.mylibby.core.debug.NetworkLogInterceptor { url -> sourceOf(url) })
             // Fail fast without a network instead of waiting for connect timeouts.
@@ -146,6 +149,7 @@ class ApiProvider(
     fun grimmoryFor(baseUrl: String): GrimmoryApi {
         val url = normalize(baseUrl)
         require(url.toHttpUrlOrNull() != null) { com.vdelaar.mylibby.core.str(com.vdelaar.mylibby.R.string.err_invalid_address) }
+        url.toHttpUrlOrNull()?.let(gatewayScope::remember)
         return grimmoryCache.getOrPut(url) { retrofit(url, grimmoryClient).create(GrimmoryApi::class.java).let { KoreaderFixedApi(it) } }
     }
 
@@ -191,7 +195,7 @@ class ApiProvider(
         .addConverterFactory(AppJson.asConverterFactory("application/json".toMediaType()))
         .build()
 
-    private val pinnedTrust = PinnedTrust { settings.server.value.trustedCerts }
+    private val pinnedTrust = PinnedTrust({ settings.server.value.trustedCerts }, arrayOf(gateway.keyManager))
 
     private fun OkHttpClient.Builder.applyPinnedTrust(): OkHttpClient.Builder =
         sslSocketFactory(pinnedTrust.sslSocketFactory, pinnedTrust.trustManager).hostnameVerifier(pinnedTrust.hostnameVerifier)
@@ -231,6 +235,22 @@ class ApiProvider(
         val base = grimmoryBaseUrl.toHttpUrlOrNull() ?: return false
         return url.host == base.host && url.port == base.port
     }
+
+    /** The proxy / tunnel headers go to the Grimmory server (also one being signed in to) and nowhere else. */
+    private val gatewayScope = GatewayScope(gateway) { grimmoryBaseUrl.toHttpUrlOrNull() }
+
+    /** For other clients that talk to the Grimmory host (the OPDS catalog): same headers, same client certificate. */
+    fun withGateway(builder: OkHttpClient.Builder): OkHttpClient.Builder =
+        builder.applyPinnedTrust().addNetworkInterceptor(gatewayScope.interceptor)
+
+    /** After the certificate changed: connections and TLS sessions that were set up with the old one must not be reused. */
+    fun resetConnections() {
+        pinnedTrust.resetSessions()
+        baseClient.connectionPool.evictAll()
+        grimmoryClient.connectionPool.evictAll()
+    }
+
+    init { gateway.onCertificateChanged = { resetConnections() } }
 
     private inner class AuthInterceptor : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
