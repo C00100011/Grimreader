@@ -85,6 +85,8 @@ class PagePictures(
             translate(-page * web.width.toFloat(), 0f)
             web.draw(this)
         }
+        // Drawing another page leaves the WebView's tiles prepared for that page: have it draw itself for the screen again.
+        web.invalidate()
         if (shot.isBlank()) return
 
         val picture = reuse(buffers[side.ordinal], container.width, container.height).also { buffers[side.ordinal] = it }
