@@ -108,6 +108,9 @@ private val groups = listOf(
     )),
     LibGroup(R.string.libs_group_content, listOf(
         Lib("Standard Ebooks", null, "CC0 1.0", R.string.lib_standard_ebooks, "Standard Ebooks", "cc0-1.0.txt"),
+        Lib("Solarized", null, "MIT", R.string.lib_theme_colours, "Ethan Schoonover", "mit-solarized.txt"),
+        Lib("Gruvbox", null, "MIT", R.string.lib_theme_colours, "Pavel Pertsev (morhetz)", "mit-gruvbox.txt"),
+        Lib("Nord", null, "MIT", R.string.lib_theme_colours, "Sven Greb", "mit-nord.txt"),
     )),
 )
 

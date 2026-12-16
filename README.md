@@ -295,6 +295,7 @@ Grimreader is built on open-source components. The full license texts are in `ap
 | Dictionaries you download: [Wiktionary](https://www.wiktionary.org) text via [Kaikki.org](https://kaikki.org) (not bundled) | CC BY-SA 4.0, shortened and reformatted by the app |
 | Dictionaries you download: [FreeDict](https://freedict.org) (not bundled) | GPL 2.0 or later |
 | [XZ for Java](https://tukaani.org/xz/java.html) | 0BSD |
+| Solarized, Gruvbox and Nord (colors of reader themes) | MIT |
 | Demo books (Standard Ebooks) | CC0 1.0 |
 
 Grimmory and Shelfmark are separate servers that the app reaches over their HTTP APIs; no code from them is included (you bring them in the game).

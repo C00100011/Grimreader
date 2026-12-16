@@ -790,6 +790,7 @@
     <string name="lib_freedict">Diccionarios de traducción que descargas bajo petición. Los datos no forman parte de la app.</string>
     <string name="lib_xz">Descomprime los diccionarios descargados.</string>
     <string name="lib_font_one">Tipografía del lector.</string>
+    <string name="lib_theme_colours">Colores de un tema del lector.</string>
     <string name="license_by">© %1$s</string>
     <string name="license_apache_note">Licenciado bajo la Licencia Apache, versión 2.0. Texto completo a continuación.</string>
     <string name="err_ssl_untrusted">El certificado de este servidor aún no es de confianza. Comprueba la huella en la siguiente ventana y confía en él si es tu propio servidor.</string>
@@ -1346,6 +1347,12 @@
     <string name="theme_ember">Brasa</string>
     <string name="theme_cocoa">Cacao</string>
     <string name="theme_amber">Ámbar</string>
+    <string name="theme_solarized_light">Solarized claro</string>
+    <string name="theme_solarized_dark">Solarized oscuro</string>
+    <string name="theme_gruvbox_light">Gruvbox claro</string>
+    <string name="theme_gruvbox_dark">Gruvbox oscuro</string>
+    <string name="theme_nord_light">Nord claro</string>
+    <string name="theme_nord_dark">Nord oscuro</string>
     <string name="theme_custom">Personalizado</string>
     <string name="dark_page_colour">Color de página oscura</string>
     <string name="theme_edit_colours">Editar colores</string>

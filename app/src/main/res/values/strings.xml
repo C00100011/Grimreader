@@ -790,6 +790,7 @@
     <string name="lib_freedict">Translation dictionaries you download on request. The data is not part of the app.</string>
     <string name="lib_xz">Unpacks the downloaded dictionaries.</string>
     <string name="lib_font_one">Reader typeface.</string>
+    <string name="lib_theme_colours">Colours of a reader theme.</string>
     <string name="license_by">© %1$s</string>
     <string name="license_apache_note">Licensed under the Apache License, Version 2.0. Full text below.</string>
     <string name="err_ssl_untrusted">This server\'s certificate is not trusted yet. Check the fingerprint in the next window and trust it if it is your own server.</string>
@@ -1346,6 +1347,12 @@
     <string name="theme_ember">Ember</string>
     <string name="theme_cocoa">Cocoa</string>
     <string name="theme_amber">Amber</string>
+    <string name="theme_solarized_light">Solarized light</string>
+    <string name="theme_solarized_dark">Solarized dark</string>
+    <string name="theme_gruvbox_light">Gruvbox light</string>
+    <string name="theme_gruvbox_dark">Gruvbox dark</string>
+    <string name="theme_nord_light">Nord light</string>
+    <string name="theme_nord_dark">Nord dark</string>
     <string name="theme_custom">Custom</string>
     <string name="dark_page_colour">Dark page colour</string>
     <string name="theme_edit_colours">Edit colours</string>
