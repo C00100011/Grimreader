@@ -122,6 +122,14 @@ data class EpubProgressDto(
     val updatedAt: String? = null,
 )
 
+/** Where a PDF was left: the 1-based page and how far through the book that is (Grimmory's own PDF reader writes the same). */
+@Serializable
+data class PdfProgressDto(
+    val page: Int? = null,
+    val percentage: Float? = null,
+    val updatedAt: String? = null,
+)
+
 @Serializable
 data class KoreaderProgressDto(
     val percentage: Float? = null,
@@ -161,6 +169,7 @@ data class BookDetailDto(
     val coverUpdatedOn: String? = null,
     val isPhysical: Boolean? = null,
     val epubProgress: EpubProgressDto? = null,
+    val pdfProgress: PdfProgressDto? = null,
     val koreaderProgress: KoreaderProgressDto? = null,
 )
 
@@ -170,6 +179,7 @@ data class BookProgressResponseDto(
     val readStatus: String? = null,
     val lastReadTime: String? = null,
     val epubProgress: EpubProgressDto? = null,
+    val pdfProgress: PdfProgressDto? = null,
     val koreaderProgress: KoreaderProgressDto? = null,
 )
 

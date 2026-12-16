@@ -2,6 +2,7 @@ package com.vdelaar.mylibby.ui.reader
 
 import androidx.lifecycle.ViewModel
 import com.vdelaar.mylibby.core.str
+import com.vdelaar.mylibby.core.datastore.tapAction
 import com.vdelaar.mylibby.R
 import androidx.lifecycle.viewModelScope
 import com.vdelaar.mylibby.core.database.AnnotationEntity
@@ -53,6 +54,8 @@ data class ReaderUiState(
     val message: String? = null,
     val bridgeReady: Boolean = false,
     val opened: Boolean = false,
+    /** The engine drawing this book; null until the book is known. */
+    val engine: com.vdelaar.mylibby.core.datastore.ReaderEngine? = null,
     /** The reading timer is paused because nothing has happened for a while (see [ReadingClock]). */
     val idlePaused: Boolean = false,
 )
@@ -144,6 +147,25 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
     /** Set by the WebView host to run JavaScript in the reader page. */
     var js: ((String) -> Unit)? = null
 
+    /** The Readium engine's book and where it opens, when this book is read with Readium. */
+    class ReadiumStart(val controller: com.vdelaar.mylibby.ui.reader.readium.ReadiumController, val initial: org.readium.r2.shared.publication.Locator?)
+    private val _readium = MutableStateFlow<ReadiumStart?>(null)
+    val readium: StateFlow<ReadiumStart?> = _readium.asStateFlow()
+    private val controller get() = _readium.value?.controller
+
+    /** A percentage to go to once Foliate has opened the book, when the last position came from the Readium reader (it has no CFI). */
+    private var pendingFraction: Float? = null
+
+    /** PDF is read with Readium; EPUB with the engine the reader chose; everything else with Foliate, the only one that reads it. */
+    private fun engineFor(book: com.vdelaar.mylibby.core.model.Book): com.vdelaar.mylibby.core.datastore.ReaderEngine {
+        val type = (book.primaryFileType ?: "EPUB").uppercase()
+        return when (type) {
+            "PDF" -> com.vdelaar.mylibby.core.datastore.ReaderEngine.READIUM
+            "EPUB" -> c.settings.reader.value.engine
+            else -> com.vdelaar.mylibby.core.datastore.ReaderEngine.FOLIATE
+        }
+    }
+
     private var bookFileId: Long? = null
     private var progressJob: Job? = null
     private var ttsTicker: Job? = null
@@ -190,9 +212,12 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
                 launch { c.reading.pullBookmarks(bookId) }
                 _speed.value = c.stats.currentSpeed(bookId)
 
+                val engine = engineFor(book)
+                _state.update { it.copy(engine = engine) }
                 val local = c.reading.localPosition(bookId)
                 val start = c.reading.startPosition(bookId)
                 val initial = if (start.serverNewer) local?.cfi else start.cfi
+                val openPercent = if (start.serverNewer) (local?.percent ?: 0f) else start.percent
                 if (start.serverNewer && start.cfi != null) _state.update { it.copy(serverPosition = ServerPosition(start.cfi, start.percent, other = false)) }
                 // A Kobo (or KOReader) is further: no exact spot, a percentage; offer to jump there.
                 else if (start.otherPercent != null) {
@@ -204,6 +229,18 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
 
                 _state.update { it.copy(loadingMessage = str(R.string.downloading_book)) }
                 val file = c.downloads.readableFile(book) { p -> _state.update { it.copy(downloadProgress = p) } }
+                if (engine == com.vdelaar.mylibby.core.datastore.ReaderEngine.READIUM) {
+                    _state.update { it.copy(loadingMessage = str(R.string.preparing_pages), downloadProgress = null) }
+                    val rb = com.vdelaar.mylibby.ui.reader.readium.ReadiumSupport.open(c.appContext, file)
+                    _readium.value?.controller?.book?.close()
+                    _readium.value = ReadiumStart(com.vdelaar.mylibby.ui.reader.readium.ReadiumController(rb), rb.decode(initial, openPercent))
+                    if (!rb.isPdf) chat.attach(file)
+                    _state.update { it.copy(file = file, ready = rb.ready(), loadingMessage = null) }
+                    return@launch
+                }
+                // Foliate cannot open a Readium or PDF position: go by percentage instead.
+                val foliateInitial = initial?.takeUnless { it.startsWith(com.vdelaar.mylibby.data.READIUM_PREFIX) || it.startsWith(com.vdelaar.mylibby.data.PDF_PREFIX) }
+                pendingFraction = if (foliateInitial == null && initial != null && openPercent > 0f) openPercent / 100f else null
                 val base = when {
                     file.parentFile?.name == "local" -> "local"
                     file.parentFile?.name == "books" && file.parentFile?.parentFile == c.appContext.filesDir -> "books"
@@ -211,7 +248,7 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
                 }
                 chat.attach(file)
                 _state.update {
-                    it.copy(file = file, fileUrl = "https://appassets.androidplatform.net/$base/${file.name}", initialCfi = initial, loadingMessage = str(R.string.preparing_pages), downloadProgress = null)
+                    it.copy(file = file, fileUrl = "https://appassets.androidplatform.net/$base/${file.name}", initialCfi = foliateInitial, loadingMessage = str(R.string.preparing_pages), downloadProgress = null)
                 }
             } catch (e: Exception) {
                 _state.update { it.copy(error = e.message ?: str(R.string.open_error), loadingMessage = null) }
@@ -248,14 +285,15 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
             "ready" -> {
                 val e = BridgeJson.decodeFromString<ReadyEvent>(json)
                 _state.update { it.copy(ready = e, loadingMessage = null) }
+                pendingFraction?.let { f -> pendingFraction = null; js?.invoke("reader.goToFraction($f)") }
                 viewModelScope.launch {
                     if (!c.stats.hasTextStats(bookId)) js?.invoke("reader.computeWordStats()")
                 }
             }
             "relocate" -> onRelocate(BridgeJson.decodeFromString(json))
             "tap" -> {
-                markActivity()
-                _state.update { it.copy(chromeVisible = !it.chromeVisible, activeAnnotation = null) }
+                val p = runCatching { BridgeJson.decodeFromString<TapPoint>(json) }.getOrDefault(TapPoint())
+                onTap(p.x, p.y)
             }
             "selection" -> {
                 val e = BridgeJson.decodeFromString<SelectionEvent>(json)
@@ -456,11 +494,49 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
 
     // Commands ----------------------------------------------------------------------------------
 
-    fun next() { markActivity(); js?.invoke("reader.next()") }
-    fun prev() { markActivity(); js?.invoke("reader.prev()") }
-    fun goTo(target: String) { js?.invoke("reader.goTo(${q(target)})") }
-    fun goToFraction(f: Float) { js?.invoke("reader.goToFraction($f)") }
-    fun goToChapterFraction(f: Float) { js?.invoke("reader.goToChapterFraction($f)") }
+    fun next() { markActivity(); controller?.next() ?: js?.invoke("reader.next()") }
+    fun prev() { markActivity(); controller?.prev() ?: js?.invoke("reader.prev()") }
+    fun goTo(target: String) {
+        val ctl = controller
+        if (ctl == null) { js?.invoke("reader.goTo(${q(target)})"); return }
+        // A bookmark made with Foliate holds a CFI that Readium cannot read: its percentage is what is left.
+        val percent = bookmarks.value.firstOrNull { it.cfi == target }?.percent
+        if (target.startsWith("epubcfi") && percent != null) ctl.goToFraction(percent / 100.0) else ctl.goTo(target)
+    }
+    fun goToFraction(f: Float) { controller?.goToFraction(f.toDouble()) ?: js?.invoke("reader.goToFraction($f)") }
+    fun goToChapterFraction(f: Float) { controller?.goToChapterFraction(f.toDouble()) ?: js?.invoke("reader.goToChapterFraction($f)") }
+
+    // Readium ---------------------------------------------------------------------------------------
+
+    /** The reader screens that a tap zone can open; the screen collects these. */
+    private val _tapRequests = kotlinx.coroutines.flow.MutableSharedFlow<com.vdelaar.mylibby.core.datastore.TapAction>(extraBufferCapacity = 4)
+    val tapRequests: kotlinx.coroutines.flow.SharedFlow<com.vdelaar.mylibby.core.datastore.TapAction> = _tapRequests
+
+    /** A tap at [x],[y] (0..1 across the page) from either engine: does what that zone is set to do. */
+    fun onTap(x: Float, y: Float) {
+        markActivity()
+        when (val action = settings.value.tapAction(x, y)) {
+            com.vdelaar.mylibby.core.datastore.TapAction.MENU -> _state.update { it.copy(chromeVisible = !it.chromeVisible, activeAnnotation = null) }
+            com.vdelaar.mylibby.core.datastore.TapAction.NEXT -> next()
+            com.vdelaar.mylibby.core.datastore.TapAction.PREV -> prev()
+            com.vdelaar.mylibby.core.datastore.TapAction.BOOKMARK -> toggleBookmark()
+            com.vdelaar.mylibby.core.datastore.TapAction.NONE -> Unit
+            else -> _tapRequests.tryEmit(action)
+        }
+    }
+
+    fun onReadiumLink(url: String) = _state.update { it.copy(message = "link:$url") }
+
+    fun onReadiumLocator(locator: org.readium.r2.shared.publication.Locator) {
+        val book = controller?.book ?: return
+        onRelocate(book.relocate(locator))
+    }
+
+    /** Text selected in the Readium reader, as the selection the menu actions work on. */
+    fun onReadiumSelection(text: String, locator: org.readium.r2.shared.publication.Locator) {
+        val sentence = locator.text.let { (it.before.orEmpty().takeLast(120) + text + it.after.orEmpty().take(120)).trim() }
+        _state.update { it.copy(selection = SelectionEvent(locator.toJSON().toString(), text, sentence), activeAnnotation = null) }
+    }
     fun toggleChrome() = _state.update { it.copy(chromeVisible = !it.chromeVisible) }
     fun hideChrome() = _state.update { it.copy(chromeVisible = false) }
     fun consumeMessage() = _state.update { it.copy(message = null) }
@@ -481,12 +557,21 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
     fun search(query: String) {
         if (query.isBlank()) return
         _state.update { it.copy(searchResults = emptyList(), searching = true) }
-        js?.invoke("reader.search(${q(query)})")
+        val ctl = controller
+        if (ctl == null) { js?.invoke("reader.search(${q(query)})"); return }
+        ctl.search(
+            query,
+            onResults = { label, hits ->
+                val items = hits.map { SearchItem(it.locator.toJSON().toString(), it.locator.text.before.orEmpty().takeLast(40), it.locator.text.highlight.orEmpty(), it.locator.text.after.orEmpty().take(60)) }
+                _state.update { s -> s.copy(searchResults = s.searchResults + items.map { label to it }) }
+            },
+            onDone = { _state.update { it.copy(searching = false) } },
+        )
     }
 
     fun clearSearch() {
         _state.update { it.copy(searchResults = emptyList(), searching = false) }
-        js?.invoke("reader.clearSearch()")
+        controller?.cancelSearch() ?: js?.invoke("reader.clearSearch()")
     }
 
     // Highlights & bookmarks ---------------------------------------------------------------------
@@ -912,6 +997,8 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
             c.tts.source = null
         }
         js = null
+        _readium.value?.controller?.book?.close()
+        _readium.value = null
         super.onCleared()
     }
 

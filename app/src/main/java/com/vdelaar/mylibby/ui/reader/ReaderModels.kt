@@ -2,7 +2,7 @@ package com.vdelaar.mylibby.ui.reader
 
 import com.vdelaar.mylibby.core.datastore.PageFlow
 import com.vdelaar.mylibby.core.datastore.ReaderSettings
-import com.vdelaar.mylibby.core.datastore.ReaderTheme
+import com.vdelaar.mylibby.core.datastore.colors
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -45,6 +45,10 @@ data class RelocateEvent(
 
 @Serializable
 data class SelectionEvent(val cfi: String, val text: String, /** The sentence the selection is in, for the dictionary. */ val context: String = "")
+
+/** A tap on the page, as fractions of its width and height. */
+@Serializable
+data class TapPoint(val x: Float = 0.5f, val y: Float = 0.5f)
 
 @Serializable
 data class CfiEvent(val cfi: String)
@@ -112,8 +116,10 @@ fun Long.cssColor(): String {
     return if (a == 0xFFL) "#%02x%02x%02x".format(r, g, b) else "rgba($r,$g,$b,${"%.2f".format(java.util.Locale.US, a / 255f)})"
 }
 
-fun ReaderSettings.effectiveTheme(systemDark: Boolean): ReaderTheme =
-    if (followSystemDark && systemDark && !theme.dark) darkTheme else theme
+fun ReaderSettings.effectiveTheme(systemDark: Boolean): com.vdelaar.mylibby.core.datastore.ThemeColors {
+    val own = theme.colors(this)
+    return if (followSystemDark && systemDark && !own.dark) darkTheme.colors(this) else own
+}
 
 fun ReaderSettings.toJs(systemDark: Boolean, columns: Int, portraitColumns: Int): JsSettings {
     val t = effectiveTheme(systemDark)

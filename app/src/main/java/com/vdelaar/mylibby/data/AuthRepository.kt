@@ -92,14 +92,18 @@ class AuthRepository(
             _oidcError.value = null
             OidcStart(url = authUrl)
         } catch (e: HttpException) {
-            OidcStart(error = if (e.code() == 404) str(R.string.err_grimmory_404) else str(R.string.err_server_http, e.code()))
+            OidcStart(error = if (isWebPage(e)) str(R.string.err_gateway_blocked) else if (e.code() == 404) str(R.string.err_grimmory_404) else str(R.string.err_server_http, e.code()))
         } catch (_: UnknownHostException) {
             OidcStart(error = str(R.string.err_server_not_found))
         } catch (e: SSLException) {
-            api.reportUntrusted(serverUrl)
-            OidcStart(error = str(R.string.err_ssl_untrusted))
+            if (isClientCertRefusal(e)) OidcStart(error = str(R.string.err_client_cert)) else {
+                api.reportUntrusted(serverUrl)
+                OidcStart(error = str(R.string.err_ssl_untrusted))
+            }
         } catch (e: IOException) {
             OidcStart(error = str(R.string.err_connect_generic, e.message ?: e.javaClass.simpleName))
+        } catch (_: kotlinx.serialization.SerializationException) {
+            OidcStart(error = str(R.string.err_gateway_blocked))
         } catch (e: Exception) {
             OidcStart(error = str(R.string.err_login_generic, e.message ?: e.javaClass.simpleName))
         }
@@ -155,19 +159,27 @@ class AuthRepository(
             tokens.saveTokens(result.accessToken, result.refreshToken)
             null
         } catch (e: HttpException) {
-            when (e.code()) {
+            when {
+                isWebPage(e) -> str(R.string.err_gateway_blocked)
+                else -> when (e.code()) {
                 401, 403 -> str(R.string.err_wrong_login)
                 404 -> str(R.string.err_grimmory_404)
                 429 -> str(R.string.err_too_many)
                 else -> str(R.string.err_server_http, e.code())
+                }
             }
         } catch (_: UnknownHostException) {
             str(R.string.err_server_not_found)
         } catch (e: SSLException) {
-            api.reportUntrusted(serverUrl)
-            str(R.string.err_ssl_untrusted)
+            if (isClientCertRefusal(e)) str(R.string.err_client_cert) else {
+                api.reportUntrusted(serverUrl)
+                str(R.string.err_ssl_untrusted)
+            }
         } catch (e: IOException) {
             str(R.string.err_connect_generic, e.message ?: e.javaClass.simpleName)
+        } catch (_: kotlinx.serialization.SerializationException) {
+            // 200 with something that is not Grimmory's JSON: typically the login page of a proxy in front of it.
+            str(R.string.err_gateway_blocked)
         } catch (e: IllegalArgumentException) {
             e.message ?: str(R.string.err_invalid_address)
         } catch (e: Exception) {
@@ -202,6 +214,22 @@ class AuthRepository(
 }
 
 data class OidcStart(val url: String? = null, val error: String? = null)
+
+/** An error answer that is a web page (a proxy's block or login page), not Grimmory's JSON. */
+internal fun isWebPage(e: HttpException): Boolean =
+    e.response()?.errorBody()?.contentType()?.let { it.type == "text" && it.subtype == "html" } == true
+
+/**
+ * The TLS handshake was ended by the server (an alert), not because we distrust its certificate: with mutual TLS that
+ * is what a missing or unaccepted client certificate looks like. Certificate-trust failures keep their own message.
+ */
+internal fun isClientCertRefusal(e: SSLException): Boolean {
+    val chain = generateSequence<Throwable>(e) { it.cause }.toList()
+    if (chain.any { it is java.security.cert.CertificateException }) return false
+    val text = chain.mapNotNull { it.message }.joinToString(" ").lowercase()
+    return listOf("certificate_required", "certificate required", "bad_certificate", "handshake_failure", "handshake failure", "unknown_ca", "certificate_unknown")
+        .any { it in text }
+}
 
 private const val OIDC_REDIRECT_URI = "grimmory://oauth2-callback"
 private const val BASE64_URL = android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP

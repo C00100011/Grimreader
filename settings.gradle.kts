@@ -19,6 +19,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Only for Readium's PDF renderer (PdfiumAndroid / AndroidPdfViewer, Apache-2.0), which is not on Maven Central.
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.marain87") }
+        }
     }
 }
 

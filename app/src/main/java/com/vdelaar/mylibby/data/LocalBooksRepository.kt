@@ -34,7 +34,11 @@ class LocalBooksRepository(private val context: Context, private val db: AppData
         val file = File(dir, "$id.${DownloadRepository.extensionFor(type)}")
         context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
             ?: error("Can't read this file")
-        val meta = if (type == "EPUB") readEpubMetadata(file, File(dir, "$id-cover")) else EpubMeta()
+        val meta = when (type) {
+            "EPUB" -> readEpubMetadata(file, File(dir, "$id-cover"))
+            "PDF" -> readPdfMetadata(file, File(dir, "$id-cover"))
+            else -> EpubMeta()
+        }
         val title = meta.title ?: name.substringBeforeLast('.').replace('_', ' ')
         // Opening the same file twice shouldn't create a duplicate.
         db.localBooks().all().firstOrNull { it.title == title && it.sizeBytes == file.length() }?.let { existing ->
@@ -84,8 +88,26 @@ class LocalBooksRepository(private val context: Context, private val db: AppData
         name.endsWith(".azw3", true) || name.endsWith(".azw", true) -> "AZW3"
         name.endsWith(".fb2", true) || mime == "application/x-fictionbook+xml" -> "FB2"
         name.endsWith(".cbz", true) -> "CBZ"
+        name.endsWith(".pdf", true) || mime == "application/pdf" -> "PDF"
         else -> "EPUB"
     }
+
+    /** A PDF has no cover of its own: the first page, drawn by Android's own renderer, stands in. Titles come from the file name. */
+    private fun readPdfMetadata(file: File, coverBase: File): EpubMeta = runCatching {
+        android.graphics.pdf.PdfRenderer(android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)).use { r ->
+            if (r.pageCount == 0) return EpubMeta()
+            r.openPage(0).use { page ->
+                val w = 600
+                val h = (w * page.height.toFloat() / page.width).toInt().coerceAtLeast(1)
+                val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                bmp.eraseColor(android.graphics.Color.WHITE)
+                page.render(bmp, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                val out = File(coverBase.parentFile, coverBase.name + ".jpg")
+                out.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+                EpubMeta(coverPath = out.absolutePath)
+            }
+        }
+    }.getOrDefault(EpubMeta())
 
     data class EpubMeta(val title: String? = null, val authors: List<String> = emptyList(), val language: String? = null, val coverPath: String? = null)
 

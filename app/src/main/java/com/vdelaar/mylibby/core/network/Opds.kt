@@ -53,6 +53,7 @@ fun opdsFormatFor(mime: String, url: String = ""): String? {
         m == "application/x-mobipocket-ebook" -> "MOBI"
         m == "application/x-mobi8-ebook" || m == "application/vnd.amazon.mobi8-ebook" || m == "application/vnd.amazon.ebook" -> "AZW3"
         m == "application/fb2+zip" || m == "application/x-fictionbook+xml" || m == "application/x-fb2+zip" -> "FB2"
+        m == "application/pdf" -> "PDF"
         m == "application/vnd.comicbook+zip" || m == "application/x-cbz" || m == "application/x-cbr" -> "CBZ"
         else -> when (url.substringBefore('?').substringAfterLast('.', "").lowercase()) {
             "epub" -> "EPUB"

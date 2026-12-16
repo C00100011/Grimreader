@@ -20,6 +20,7 @@ val ImportMimeTypes = arrayOf(
     "application/x-mobipocket-ebook",
     "application/x-fictionbook+xml",
     "application/vnd.comicbook+zip",
+    "application/pdf",
     "application/octet-stream",
 )
 

@@ -84,8 +84,8 @@ class OpdsParserTest {
         assertEquals("http://calibre.local:8080/cover/1.jpg", dune.coverUrl)
         assertEquals("http://calibre.local:8080/thumb/1.jpg", dune.thumbnailUrl)
         assertEquals(2, dune.acquisitions.size)
-        assertEquals(listOf("EPUB"), dune.readable.map { it.format })
-        assertEquals("http://calibre.local:8080/get/1.epub", dune.readable.single().url)
+        assertEquals(listOf("EPUB", "PDF"), dune.readable.map { it.format })
+        assertEquals("http://calibre.local:8080/get/1.epub", dune.readable.first().url)
     }
 
     @Test fun readsXhtmlSummariesMultipleAuthorsAndIgnoresSamples() {
@@ -151,6 +151,6 @@ class OpdsSearchTest {
         assertEquals("EPUB", opdsFormatFor("application/epub+zip"))
         assertEquals("EPUB", opdsFormatFor("application/octet-stream", "http://h/get/12.epub?download=1"))
         assertEquals("MOBI", opdsFormatFor("application/x-mobipocket-ebook"))
-        assertNull(opdsFormatFor("application/pdf", "http://h/x.pdf"))
+        assertEquals("PDF", opdsFormatFor("application/pdf", "http://h/x.pdf"))
     }
 }

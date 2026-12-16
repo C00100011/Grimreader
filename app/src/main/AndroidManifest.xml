@@ -56,6 +56,7 @@
                 <data android:mimeType="application/epub+zip" />
                 <data android:mimeType="application/x-mobipocket-ebook" />
                 <data android:mimeType="application/x-fictionbook+xml" />
+                <data android:mimeType="application/pdf" />
             </intent-filter>
             <!-- Single sign-on: the browser hands the login result back here -->
             <intent-filter>
@@ -71,6 +72,7 @@
                 <data android:mimeType="application/epub+zip" />
                 <data android:mimeType="application/x-mobipocket-ebook" />
                 <data android:mimeType="application/x-fictionbook+xml" />
+                <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
 

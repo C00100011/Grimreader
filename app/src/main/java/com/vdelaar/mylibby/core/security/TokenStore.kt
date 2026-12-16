@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Keeps Grimmory JWTs and the Shelfmark password encrypted with the Android Keystore. */
 @Suppress("DEPRECATION")
-class TokenStore(context: Context) : com.vdelaar.mylibby.core.network.HardcoverKeyStore {
+class TokenStore(context: Context) : com.vdelaar.mylibby.core.network.HardcoverKeyStore, com.vdelaar.mylibby.core.network.GatewayStorage {
 
     private val prefs: SharedPreferences = try {
         create(context)
@@ -73,6 +73,20 @@ class TokenStore(context: Context) : com.vdelaar.mylibby.core.network.HardcoverK
             _hardcover.value = !value.isNullOrBlank()
         }
 
+    /** Extra request headers for a proxy or tunnel in front of Grimmory (JSON; the values are access tokens). */
+    override var gatewayHeaders: String?
+        get() = prefs.getString(KEY_GW_HEADERS, null)
+        set(value) = prefs.edit { if (value.isNullOrEmpty()) remove(KEY_GW_HEADERS) else putString(KEY_GW_HEADERS, value) }
+
+    /** The client certificate (PKCS#12, Base64) for servers that require mutual TLS, and its password. */
+    override var gatewayCertificate: String?
+        get() = prefs.getString(KEY_GW_CERT, null)
+        set(value) = prefs.edit { if (value.isNullOrEmpty()) remove(KEY_GW_CERT) else putString(KEY_GW_CERT, value) }
+
+    override var gatewayCertificatePassword: String?
+        get() = prefs.getString(KEY_GW_CERT_PASS, null)
+        set(value) = prefs.edit { if (value == null) remove(KEY_GW_CERT_PASS) else putString(KEY_GW_CERT_PASS, value) }
+
     /** An SSO sign-in that has been sent to the browser and is waiting for its redirect (JSON). */
     var oidcPending: String?
         get() = prefs.getString(KEY_OIDC_PENDING, null)
@@ -100,5 +114,8 @@ class TokenStore(context: Context) : com.vdelaar.mylibby.core.network.HardcoverK
         const val KEY_OPDS_PASS = "opds_pass"
         const val KEY_SM_API_KEY = "sm_api_key"
         const val KEY_OIDC_PENDING = "oidc_pending"
+        const val KEY_GW_HEADERS = "gateway_headers"
+        const val KEY_GW_CERT = "gateway_cert"
+        const val KEY_GW_CERT_PASS = "gateway_cert_pass"
     }
 }

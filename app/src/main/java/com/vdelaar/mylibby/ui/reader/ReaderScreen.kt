@@ -83,6 +83,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import com.vdelaar.mylibby.ui.reader.readium.ReadiumEvents
+import com.vdelaar.mylibby.ui.reader.readium.ReadiumNavigatorHost
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,6 +129,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
     val speed by vm.speed.collectAsStateWithLifecycle()
     val speedRead by vm.speedRead.collectAsStateWithLifecycle()
     val speedSettings by vm.speedSettings.collectAsStateWithLifecycle()
+    val readium by vm.readium.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val layout = rememberDeviceLayout()
     val themeMode by vm.themeMode.collectAsStateWithLifecycle()
@@ -176,6 +179,18 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
     LaunchedEffect(jsSettings) { vm.applySettings(jsSettings) }
     LaunchedEffect(annotations, state.ready) {
         if (state.ready != null) webView.run("reader.setAnnotations(${vm.annotationsJson()})")
+    }
+
+    // A tap zone can open the contents, search or display settings.
+    LaunchedEffect(vm) {
+        vm.tapRequests.collect {
+            when (it) {
+                com.vdelaar.mylibby.core.datastore.TapAction.CONTENTS -> showContents = true
+                com.vdelaar.mylibby.core.datastore.TapAction.SEARCH -> if (vm.readium.value?.controller?.book?.isPdf != true) showSearch = true
+                com.vdelaar.mylibby.core.datastore.TapAction.DISPLAY -> showSettings = true
+                else -> Unit
+            }
+        }
     }
 
     // Lifecycle: close the reading session when leaving, resume on return.
@@ -267,7 +282,37 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
             Box(
                 Modifier.fillMaxWidth().weight(1f).windowInsetsPadding(WindowInsets.displayCutout)
             ) {
-                AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+                val rd = readium
+                if (rd != null) {
+                    val columns = layout.readerColumns.let { if (androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) it else layout.readerPortraitColumns }
+                    ReadiumNavigatorHost(
+                        controller = rd.controller,
+                        initial = rd.initial,
+                        settings = settings,
+                        colors = theme,
+                        columns = columns,
+                        events = remember(vm) {
+                            object : ReadiumEvents {
+                                override fun onLocator(locator: org.readium.r2.shared.publication.Locator) = vm.onReadiumLocator(locator)
+                                override fun onTap(x: Float, y: Float) = vm.onTap(x, y)
+                                override fun onExternalLink(url: String) = vm.onReadiumLink(url)
+                                override fun onError(message: String) = Unit
+                                override fun onSelection(text: String, locator: org.readium.r2.shared.publication.Locator, action: SelectionAction) {
+                                    vm.onReadiumSelection(text, locator)
+                                    when (action) {
+                                        SelectionAction.LOOKUP -> vm.lookUpSelection()
+                                        SelectionAction.COPY -> { copy(context, text); vm.clearSelection() }
+                                        SelectionAction.SHARE -> { shareQuote(context, text, vm.state.value.book?.title, vm.state.value.book?.authorLine); vm.clearSelection() }
+                                        else -> vm.clearSelection()
+                                    }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize().background(bg),
+                    )
+                } else {
+                    AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize())
+                }
                 if (state.ready != null && !state.chromeVisible) {
                     AmbientInfo(settings, infoData, fg, Modifier.fillMaxSize())
                 }
@@ -290,7 +335,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
                 bookmarked = bookmarks.isNotEmpty() && vm.currentBookmark != null,
                 onBack = onBack,
                 onBookmark = vm::toggleBookmark,
-                onSearch = { showSearch = true },
+                onSearch = if (readium?.controller?.book?.isPdf == true) null else ({ showSearch = true }),
                 onAsk = if (chat.offered) ({ showAsk = true; vm.chat.open() }) else null,
             )
         }
@@ -314,6 +359,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
                 onSettings = { showSettings = true },
                 onListen = vm::toggleTts,
                 onSpeedRead = vm::startSpeedRead,
+                textTools = readium == null,
             )
         }
 
@@ -397,7 +443,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
             onDismiss = vm::closeLookup,
         )
     }
-    if (showSettings) ReaderSettingsSheet(settings, vm::updateSettings, onDismiss = { showSettings = false })
+    if (showSettings) ReaderSettingsSheet(settings, vm::updateSettings, openEngine = state.engine, pdf = state.book?.primaryFileType.equals("PDF", true), onDismiss = { showSettings = false })
     if (showContents) ContentsSheet(
         toc = state.ready?.toc.orEmpty(),
         currentHref = state.location?.href,
@@ -477,7 +523,7 @@ private fun LoadingOverlay(state: ReaderUiState, bg: Color, fg: Color, onBack: (
 }
 
 @Composable
-private fun TopChrome(title: String, chapter: String, bookmarked: Boolean, onBack: () -> Unit, onBookmark: () -> Unit, onSearch: () -> Unit, onAsk: (() -> Unit)? = null) {
+private fun TopChrome(title: String, chapter: String, bookmarked: Boolean, onBack: () -> Unit, onBookmark: () -> Unit, onSearch: (() -> Unit)?, onAsk: (() -> Unit)? = null) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 3.dp) {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.close_book)) }
@@ -486,7 +532,7 @@ private fun TopChrome(title: String, chapter: String, bookmarked: Boolean, onBac
                 if (chapter.isNotBlank()) Text(chapter, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             onAsk?.let { ask -> IconButton(onClick = ask) { Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.ask_about_book)) } }
-            IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, stringResource(R.string.search_in_book)) }
+            if (onSearch != null) IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, stringResource(R.string.search_in_book)) }
             IconButton(onClick = onBookmark) {
                 Icon(if (bookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, stringResource(if (bookmarked) R.string.remove_bookmark else R.string.bookmark_page))
             }
@@ -506,6 +552,8 @@ private fun BottomChrome(
     onSettings: () -> Unit,
     onListen: () -> Unit,
     onSpeedRead: () -> Unit,
+    /** Listening and speed reading work from the book's text, which only the Foliate reader hands over. */
+    textTools: Boolean = true,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
@@ -549,8 +597,10 @@ private fun BottomChrome(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ChromeButton(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.contents), onContents)
                 ChromeButton(Icons.Rounded.FormatSize, stringResource(R.string.display), onSettings)
-                ChromeButton(if (ttsStatus == TtsStatus.PLAYING) Icons.Rounded.Pause else Icons.Rounded.Headphones, stringResource(if (ttsStatus == TtsStatus.IDLE) R.string.listen else if (ttsStatus == TtsStatus.PLAYING) R.string.pause else R.string.resume), onListen)
-                ChromeButton(Icons.Rounded.Bolt, stringResource(R.string.speed_read), onSpeedRead)
+                if (textTools) {
+                    ChromeButton(if (ttsStatus == TtsStatus.PLAYING) Icons.Rounded.Pause else Icons.Rounded.Headphones, stringResource(if (ttsStatus == TtsStatus.IDLE) R.string.listen else if (ttsStatus == TtsStatus.PLAYING) R.string.pause else R.string.resume), onListen)
+                    ChromeButton(Icons.Rounded.Bolt, stringResource(R.string.speed_read), onSpeedRead)
+                }
             }
         }
     }

@@ -314,6 +314,13 @@ private fun Connect(state: OnboardingState, vm: OnboardingViewModel) {
         keyboardActions = KeyboardActions(onDone = { submit() }),
         modifier = Modifier.fillMaxWidth(),
     )
+    // Optional: a server behind a proxy or tunnel (access token headers, client certificate). Collapsed unless already set up.
+    val gatewayState by appContainer().gateway.state.collectAsStateWithLifecycle()
+    var showGateway by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { showGateway = !showGateway }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.gw_title) + " · " + if (gatewayState.configured) com.vdelaar.mylibby.ui.settings.gatewaySummary(gatewayState) else stringResource(R.string.gw_toggle_hint))
+    }
+    androidx.compose.animation.AnimatedVisibility(showGateway) { com.vdelaar.mylibby.ui.settings.GatewayForm() }
     if (state.error != null) {
         Spacer(Modifier.height(8.dp))
         Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
