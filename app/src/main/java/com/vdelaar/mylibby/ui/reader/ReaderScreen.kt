@@ -28,6 +28,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -788,7 +789,7 @@ private fun AnnotationBar(
                 IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete_highlight)) }
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.action_close)) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
                 listOf("highlight" to R.string.style_highlight, "underline" to R.string.style_underline, "squiggly" to R.string.style_squiggly, "strikethrough" to R.string.style_strike).forEach { (s, label) ->
                     androidx.compose.material3.FilterChip(selected = a.style == s, onClick = { onStyle(s) }, label = { Text(stringResource(label)) })
                 }
