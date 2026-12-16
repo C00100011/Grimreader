@@ -126,6 +126,8 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.mlkit.genai.prompt)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+    // Readium already brings jsoup along; the CFI mapping uses it directly.
+    implementation(libs.jsoup)
     implementation(libs.readium.shared)
     implementation(libs.readium.streamer)
     implementation(libs.readium.navigator)
