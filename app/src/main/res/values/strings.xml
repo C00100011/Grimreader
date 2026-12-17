@@ -790,7 +790,6 @@
     <string name="lib_freedict">Translation dictionaries you download on request. The data is not part of the app.</string>
     <string name="lib_xz">Unpacks the downloaded dictionaries.</string>
     <string name="lib_font_one">Reader typeface.</string>
-    <string name="lib_theme_colours">Colours of a reader theme.</string>
     <string name="license_by">© %1$s</string>
     <string name="license_apache_note">Licensed under the Apache License, Version 2.0. Full text below.</string>
     <string name="err_ssl_untrusted">This server\'s certificate is not trusted yet. Check the fingerprint in the next window and trust it if it is your own server.</string>

@@ -789,7 +789,6 @@
     <string name="lib_freedict">Vertaalwoordenboeken die je op verzoek downloadt. De gegevens maken geen deel uit van de app.</string>
     <string name="lib_xz">Pakt de gedownloade woordenboeken uit.</string>
     <string name="lib_font_one">Lettertype in de lezer.</string>
-    <string name="lib_theme_colours">Kleuren van een leesthema.</string>
     <string name="license_by">© %1$s</string>
     <string name="license_apache_note">Gelicentieerd onder de Apache License, versie 2.0. Volledige tekst hieronder.</string>
     <string name="err_ssl_untrusted">Het certificaat van deze server wordt nog niet vertrouwd. Controleer de vingerafdruk in het volgende venster en vertrouw hem als het je eigen server is.</string>

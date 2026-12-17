@@ -22,7 +22,7 @@ enum class ReaderTheme(
     COCOA(com.vdelaar.mylibby.R.string.theme_cocoa, 0xFF3B2A20, 0xFFDCC3A3, 0xFFE8A36B, 0x66A67B4F, true),
     /** Very dark with only warm light, easy on the eyes late at night. */
     AMBER(com.vdelaar.mylibby.R.string.theme_amber, 0xFF140C07, 0xFFCC8A4E, 0xFFF0B070, 0x66B36A1F, true),
-    /** Colours of the Solarized, Gruvbox and Nord palettes (all MIT, see the licence screen). */
+    /** Colour palettes designed by Ethan Schoonover (Solarized), Pavel Pertsev (Gruvbox) and Sven Greb (Nord). */
     SOLARIZED_LIGHT(com.vdelaar.mylibby.R.string.theme_solarized_light, 0xFFFDF6E3, 0xFF586E75, 0xFF268BD2, 0x40268BD2, false),
     SOLARIZED_DARK(com.vdelaar.mylibby.R.string.theme_solarized_dark, 0xFF002B36, 0xFF93A1A1, 0xFF268BD2, 0x40268BD2, true),
     GRUVBOX_LIGHT(com.vdelaar.mylibby.R.string.theme_gruvbox_light, 0xFFFBF1C7, 0xFF3C3836, 0xFF076678, 0x66076678, false),
