@@ -1346,6 +1346,12 @@
     <string name="theme_ember">Brasa</string>
     <string name="theme_cocoa">Cacao</string>
     <string name="theme_amber">Ámbar</string>
+    <string name="theme_solarized_light">Solarized claro</string>
+    <string name="theme_solarized_dark">Solarized oscuro</string>
+    <string name="theme_gruvbox_light">Gruvbox claro</string>
+    <string name="theme_gruvbox_dark">Gruvbox oscuro</string>
+    <string name="theme_nord_light">Nord claro</string>
+    <string name="theme_nord_dark">Nord oscuro</string>
     <string name="theme_custom">Personalizado</string>
     <string name="dark_page_colour">Color de página oscura</string>
     <string name="theme_edit_colours">Editar colores</string>

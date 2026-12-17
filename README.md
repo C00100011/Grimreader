@@ -324,5 +324,6 @@ This is a **source-available** license, not an [OSI-approved open-source](https:
 - [Wiktionary](https://www.wiktionary.org) (CC BY-SA 4.0, by its contributors), as extracted by [wiktextract and Kaikki.org](https://kaikki.org), for the downloadable definitions and synonyms.
 - [FreeDict](https://freedict.org) for the downloadable translation dictionaries (GPL 2 or later, by various authors; each package carries its own licence and sources) and [XZ for Java](https://tukaani.org/xz/java.html) (0BSD) to unpack them. Wiktionary data is extracted by Tatu Ylönen's [wiktextract](https://github.com/tatuylonen/wiktextract) ("Wiktextract: Wiktionary as Machine-Readable Structured Data", LREC 2022).
 - [Supertone](https://huggingface.co/Supertone/supertonic-3) for the Supertonic voice model.
+- Reader theme palettes: [Solarized](https://github.com/altercation/solarized) by Ethan Schoonover, [Gruvbox](https://github.com/morhetz/gruvbox) by Pavel Pertsev and [Nord](https://github.com/nordtheme/nord) by Sven Greb.
 
 And ofcourse a little bit of AI to clarify some strange issues i've had in developing, and preparing this repo for open sourcing since it was just a private project for friend and family on my own Grimmory, Shelfmark etc. So i had to clean a lot of hardcoded s**t. And addressed security issues.
