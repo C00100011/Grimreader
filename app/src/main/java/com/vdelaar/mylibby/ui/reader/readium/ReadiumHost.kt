@@ -340,6 +340,7 @@ fun ReadiumNavigatorHost(
                     override fun onDestroyActionMode(mode: ActionMode) {}
                 }
                 val config = EpubNavigatorFragment.Configuration(selectionActionModeCallback = callback, servedAssets = listOf("reader/fonts/.*")).also(::fonts)
+                config.shouldApplyInsetsPadding = false // the reader already keeps clear of the cutout
                 val factory = EpubNavigatorFactory(book.publication)
                 factory.createFragmentFactory(
                     initialLocator = initial,
