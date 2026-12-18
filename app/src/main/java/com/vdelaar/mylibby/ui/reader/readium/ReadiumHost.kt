@@ -20,6 +20,7 @@ import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,11 +49,14 @@ import com.vdelaar.mylibby.core.datastore.ReaderFont
 import com.vdelaar.mylibby.core.datastore.ReaderSettings
 import com.vdelaar.mylibby.core.datastore.ThemeColors
 import com.vdelaar.mylibby.ui.reader.SelectionAction
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.readium.adapter.pdfium.navigator.PdfiumEngineProvider
 import org.readium.adapter.pdfium.navigator.PdfiumPreferences
+import org.readium.r2.navigator.DecorableNavigator
+import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.OverflowableNavigator
 import org.readium.r2.navigator.SelectableNavigator
 import org.readium.r2.navigator.VisualNavigator
@@ -131,6 +135,18 @@ class ReadiumController(val book: ReadiumBook) {
     }
 
     fun currentLocator(): Locator? = navigator?.currentLocator?.value
+
+    /** Where the text on screen starts, to read aloud from. */
+    suspend fun firstVisible(): Locator? = navigator?.let { it.firstVisibleElementLocator() ?: it.currentLocator.value }
+
+    /** The sentence being read aloud, which the page shows highlighted. */
+    internal val spoken = MutableStateFlow<Locator?>(null)
+
+    /** Highlights the sentence at [locator] and turns to its page; null removes the highlight. */
+    fun showSpoken(locator: Locator?) {
+        spoken.value = locator
+        if (locator != null) navigator?.go(locator, animated = false)
+    }
 
     fun cancelSearch() { searchJob?.cancel() }
 
@@ -387,6 +403,12 @@ fun ReadiumNavigatorHost(
             is EpubNavigatorFragment -> nav.submitPreferences(epubPreferences(settings, colors, columns))
             is PdfNavigatorFragment<*, *> -> @Suppress("UNCHECKED_CAST") (nav as PdfNavigatorFragment<*, PdfiumPreferences>).submitPreferences(pdfPreferences(settings))
         }
+    }
+
+    val spoken by controller.spoken.collectAsState()
+    LaunchedEffect(nav, spoken, colors.selection) {
+        val style = Decoration.Style.Highlight(tint = colors.selection.toInt())
+        (nav as? DecorableNavigator)?.applyDecorations(listOfNotNull(spoken?.let { Decoration("spoken", it, style) }), "tts")
     }
 
     // A PDF page is an image; this paints it in the theme's colours.

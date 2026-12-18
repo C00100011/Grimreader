@@ -359,7 +359,8 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
                 onSettings = { showSettings = true },
                 onListen = vm::toggleTts,
                 onSpeedRead = vm::startSpeedRead,
-                textTools = readium == null,
+                canListen = vm.canListen,
+                canSpeedRead = readium == null,
             )
         }
 
@@ -552,8 +553,9 @@ private fun BottomChrome(
     onSettings: () -> Unit,
     onListen: () -> Unit,
     onSpeedRead: () -> Unit,
-    /** Listening and speed reading work from the book's text, which only the Foliate reader hands over. */
-    textTools: Boolean = true,
+    canListen: Boolean,
+    /** Speed reading works from the book's text as the Foliate reader hands it over. */
+    canSpeedRead: Boolean,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
@@ -597,8 +599,10 @@ private fun BottomChrome(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ChromeButton(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.contents), onContents)
                 ChromeButton(Icons.Rounded.FormatSize, stringResource(R.string.display), onSettings)
-                if (textTools) {
+                if (canListen) {
                     ChromeButton(if (ttsStatus == TtsStatus.PLAYING) Icons.Rounded.Pause else Icons.Rounded.Headphones, stringResource(if (ttsStatus == TtsStatus.IDLE) R.string.listen else if (ttsStatus == TtsStatus.PLAYING) R.string.pause else R.string.resume), onListen)
+                }
+                if (canSpeedRead) {
                     ChromeButton(Icons.Rounded.Bolt, stringResource(R.string.speed_read), onSpeedRead)
                 }
             }
@@ -741,7 +745,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TabletopPanel(vm: Rea
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 IconButton(onClick = vm::prev) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.prev_page)) }
-                FilledIconButton(onClick = vm::toggleTts, modifier = Modifier.size(64.dp)) {
+                if (vm.canListen) FilledIconButton(onClick = vm::toggleTts, modifier = Modifier.size(64.dp)) {
                     Icon(if (status == TtsStatus.PLAYING) Icons.Rounded.Pause else Icons.Rounded.Headphones, stringResource(R.string.read_aloud))
                 }
                 IconButton(onClick = vm::next) { Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.next_page)) }
