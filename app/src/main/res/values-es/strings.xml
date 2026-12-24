@@ -312,6 +312,11 @@
     <string name="page_bookmarked">Página marcada</string>
     <string name="page_colour">Color de página</string>
     <string name="page_turning">Cambio de página</string>
+    <string name="page_turn">Animación</string>
+    <string name="page_turn_none">Instantáneo</string>
+    <string name="page_turn_slide">Deslizar</string>
+    <string name="page_turn_curl">Curvar</string>
+    <string name="page_turn_curl_hint">Los libros en columnas, de derecha a izquierda o con texto vertical se deslizan.</string>
     <string name="pages">Páginas</string>
     <string name="pages_a_day">páginas al día</string>
     <string name="pages_per_day_n">%1$d páginas al día</string>
@@ -664,6 +669,7 @@
     <string name="libs_group_network">Red e idioma</string>
     <string name="libs_group_content">Contenido</string>
     <string name="lib_readium">El motor de lectura alternativo, para EPUB y PDF.</string>
+    <string name="lib_curl">El efecto de página curvada del motor Readium.</string>
     <string name="lib_pdfviewer">Muestra las páginas PDF en pantalla.</string>
     <string name="lib_pdfium_android">Enlace de Android para PDFium.</string>
     <string name="lib_pdfium">La biblioteca de renderizado PDF de Google.</string>

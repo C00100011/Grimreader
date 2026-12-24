@@ -311,6 +311,11 @@
     <string name="page_bookmarked">Pagina heeft een bladwijzer</string>
     <string name="page_colour">Paginakleur</string>
     <string name="page_turning">Bladeren</string>
+    <string name="page_turn">Animatie</string>
+    <string name="page_turn_none">Direct</string>
+    <string name="page_turn_slide">Schuiven</string>
+    <string name="page_turn_curl">Omkrullen</string>
+    <string name="page_turn_curl_hint">Boeken in kolommen, van rechts naar links of met verticale tekst schuiven in plaats daarvan.</string>
     <string name="pages">Pagina\'s</string>
     <string name="pages_a_day">pagina\'s per dag</string>
     <string name="pages_per_day_n">%1$d pagina\'s per dag</string>
@@ -663,6 +668,7 @@
     <string name="libs_group_network">Netwerk en taal</string>
     <string name="libs_group_content">Content</string>
     <string name="lib_readium">De alternatieve lees-engine, voor EPUB en PDF.</string>
+    <string name="lib_curl">De omkrullende pagina’s van de Readium-engine.</string>
     <string name="lib_pdfviewer">Toont PDF-pagina’s op het scherm.</string>
     <string name="lib_pdfium_android">Android-koppeling voor PDFium.</string>
     <string name="lib_pdfium">De PDF-weergavebibliotheek van Google.</string>
