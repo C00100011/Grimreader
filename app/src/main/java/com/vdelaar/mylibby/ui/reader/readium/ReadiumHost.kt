@@ -286,6 +286,8 @@ fun ReadiumNavigatorHost(
     val book = controller.book
     val latestEvents by rememberUpdatedState(events)
     val latestScrolled by rememberUpdatedState(settings.flow == PageFlow.SCROLLED)
+    val guide = remember(settings, colors) { guideCss(settings, colors) }
+    val latestGuide by rememberUpdatedState(guide)
     var container by remember { mutableStateOf<FragmentContainerView?>(null) }
     var navigator by remember { mutableStateOf<VisualNavigator?>(null) }
     var turner by remember { mutableStateOf<PageTurner?>(null) }
@@ -366,7 +368,10 @@ fun ReadiumNavigatorHost(
                         override fun onExternalLinkActivated(url: AbsoluteUrl) { latestEvents.onExternalLink(url.toString()) }
                     },
                     paginationListener = object : EpubNavigatorFragment.PaginationListener {
-                        override fun onPageLoaded() { turner?.repicture() } // a chapter, or its neighbour, can now be drawn
+                        override fun onPageLoaded() { // a chapter, or its neighbour, can now be drawn
+                            host.applyGuide(latestGuide)
+                            turner?.repicture()
+                        }
                     },
                     configuration = config,
                 ).instantiate(loader, EpubNavigatorFragment::class.java.name)
@@ -432,6 +437,12 @@ fun ReadiumNavigatorHost(
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(container, turner, guide) {
+        if (book.isPdf) return@LaunchedEffect
+        container?.applyGuide(guide)
+        turner?.repicture()
     }
 
     // A PDF page is an image; this paints it in the theme's colours.

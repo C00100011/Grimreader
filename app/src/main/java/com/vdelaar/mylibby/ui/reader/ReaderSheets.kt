@@ -133,27 +133,29 @@ fun ReaderSettingsSheet(settings: ReaderSettings, update: ((ReaderSettings) -> R
             LabeledSlider(stringResource(R.string.margins), "${settings.marginPercent}%", settings.marginPercent.toFloat(), 0f..16f) { v -> update { it.copy(marginPercent = v.toInt()) } }
             LabeledSlider(stringResource(R.string.paragraph_spacing), "%.1f".format(settings.paragraphSpacing), settings.paragraphSpacing, 0f..1.6f) { v -> update { it.copy(paragraphSpacing = (v * 10).toInt() / 10f) } }
 
-            // Guided colours
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.guided_colors), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.guided_colors_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(settings.guidedColors, { v -> update { it.copy(guidedColors = v) } })
-            }
-            if (settings.guidedColors) {
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GuidePalettes.forEachIndexed { i, (a, b) ->
-                        Box(
-                            Modifier.size(40.dp).clip(CircleShape)
-                                .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(a), Color(b))))
-                                .border(if (settings.guidePalette == i) 3.dp else 1.dp, if (settings.guidePalette == i) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                                .clickable { update { it.copy(guidePalette = i) } },
-                        )
+            // Guided colours; a PDF page is an image, without text to colour
+            if (!pdf) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.guided_colors), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.guided_colors_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Switch(settings.guidedColors, { v -> update { it.copy(guidedColors = v) } })
                 }
-                LabeledSlider(stringResource(R.string.guided_intensity), "${(settings.guideIntensity * 100).toInt()}%", settings.guideIntensity, 0.2f..1f) { v -> update { it.copy(guideIntensity = (v * 20).toInt() / 20f) } }
+                if (settings.guidedColors) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GuidePalettes.forEachIndexed { i, (a, b) ->
+                            Box(
+                                Modifier.size(40.dp).clip(CircleShape)
+                                    .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(a), Color(b))))
+                                    .border(if (settings.guidePalette == i) 3.dp else 1.dp, if (settings.guidePalette == i) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                    .clickable { update { it.copy(guidePalette = i) } },
+                            )
+                        }
+                    }
+                    LabeledSlider(stringResource(R.string.guided_intensity), "${(settings.guideIntensity * 100).toInt()}%", settings.guideIntensity, 0.2f..1f) { v -> update { it.copy(guideIntensity = (v * 20).toInt() / 20f) } }
+                }
             }
             Spacer(Modifier.height(16.dp))
 
@@ -327,7 +329,7 @@ fun SearchSheet(
 }
 
 /** Swatches for the guided colour palettes (must match PALETTES in reader.js). */
-private val GuidePalettes = listOf(
+internal val GuidePalettes = listOf(
     0xFF1D4ED8 to 0xFF0D9488,
     0xFFC2410C to 0xFFBE185D,
     0xFF15803D to 0xFFA16207,
