@@ -53,6 +53,7 @@ private val groups = listOf(
     LibGroup(R.string.libs_group_reader, listOf(
         Lib("foliate-js", null, "MIT", R.string.lib_foliate, "John Factotum", "mit-foliate.txt"),
         Lib("Readium Kotlin Toolkit", "3.4.0", "BSD-3-Clause", R.string.lib_readium, "Readium Foundation", "bsd3-readium.txt"),
+        Lib("irurueta-android-gl-curl & glutils", "1.1.6 / 1.1.11", APACHE, R.string.lib_curl, "Alberto Irurueta Carro", A),
         Lib("AndroidPdfViewer", "3.2.8", APACHE, R.string.lib_pdfviewer, "Bartosz Schiller and contributors", A),
         Lib("PdfiumAndroid", "1.9.8", APACHE, R.string.lib_pdfium_android, "Bartosz Schiller and contributors", A),
         Lib("PDFium", null, "BSD-3-Clause / Apache 2.0", R.string.lib_pdfium, "The PDFium Authors", "bsd3-pdfium.txt"),

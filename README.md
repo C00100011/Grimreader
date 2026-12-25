@@ -287,6 +287,7 @@ Grimreader is built on open-source components. The full license texts are in `ap
 | Kotlin, kotlinx.coroutines, kotlinx.serialization, Coil, Retrofit, OkHttp / Okio | Apache-2.0 |
 | [foliate-js](https://github.com/johnfactotum/foliate-js) | MIT |
 | fflate | MIT |
+| [irurueta-android-gl-curl](https://github.com/albertoirurueta/irurueta-android-gl-curl) (modified) and irurueta-android-glutils | Apache-2.0 |
 | zip.js | BSD-3-Clause |
 | ONNX Runtime | MIT |
 | Supertonic code | MIT |

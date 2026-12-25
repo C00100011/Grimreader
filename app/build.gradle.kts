@@ -132,6 +132,7 @@ dependencies {
     implementation(libs.readium.adapter.pdfium.document)
     implementation(libs.readium.adapter.pdfium.navigator)
     implementation(libs.pdfviewer)
+    implementation(libs.irurueta.glutils)
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.coil.network.okhttp)
 
