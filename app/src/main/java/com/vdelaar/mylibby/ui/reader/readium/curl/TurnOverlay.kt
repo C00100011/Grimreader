@@ -533,7 +533,7 @@ class TurnOverlay(
     private companion object {
         const val TAG = "TurnOverlay"
         const val FLICK_MS = 200
-        const val FRAME_WAIT_MS = 100L // about two frames, plus a texture upload
+        const val FRAME_WAIT_MS = 500L // usually 20-80 ms, more on a busy phone; too short and the page changes without a curl
         const val WATCHDOG_SLACK_MS = 1000L
         const val MIRRORED_CURRENT = 3
         const val MIRRORED_PREVIOUS = 4
