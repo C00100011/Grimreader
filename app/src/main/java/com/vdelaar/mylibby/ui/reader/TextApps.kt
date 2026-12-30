@@ -44,3 +44,6 @@ fun textIntent(app: TextApp, text: String): Intent {
         else -> intent.setType("text/plain").putExtra(Intent.EXTRA_PROCESS_TEXT, text).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
     }
 }
+
+/** A selection from the web reader, without the line breaks and indentation of the book's HTML source; null when nothing is left. */
+fun singleLine(text: String?): String? = text?.replace(Regex("\\s+"), " ")?.trim()?.ifEmpty { null }

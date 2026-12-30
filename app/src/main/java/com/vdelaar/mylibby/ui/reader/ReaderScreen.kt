@@ -155,7 +155,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
             onSelectionAction = { action ->
                 val sel = vm.state.value.selection
                 when (action) {
-                    SelectionAction.TRANSLATE -> { translateText = sel?.text?.trim()?.ifEmpty { null }; vm.clearSelection() }
+                    SelectionAction.TRANSLATE -> { translateText = singleLine(sel?.text); vm.clearSelection() }
                     SelectionAction.LOOKUP -> vm.lookUpSelection()
                     SelectionAction.HIGHLIGHT -> vm.highlightSelection()
                     SelectionAction.NOTE -> noteForSelection = true

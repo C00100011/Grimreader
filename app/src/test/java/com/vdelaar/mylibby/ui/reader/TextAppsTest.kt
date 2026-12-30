@@ -24,4 +24,10 @@ class TextAppsTest {
         assertTrue(r.main.isEmpty())
         assertEquals(listOf("trakt"), r.other.map { it.packageName })
     }
+
+    @Test fun lineBreaksOfTheBooksSourceAreNotSentAlong() {
+        assertEquals("to look up a word", singleLine("  to look\n      up a\tword \n"))
+        assertEquals(null, singleLine(" \n "))
+        assertEquals(null, singleLine(null))
+    }
 }
