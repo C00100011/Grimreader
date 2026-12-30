@@ -394,7 +394,12 @@ class TurnOverlay(
      */
     private fun frameDrawn() {
         if (!raising) return
-        if (--framesToWait > 0) return curl.requestRender()
+        if (--framesToWait > 0) {
+            // Posted: this runs while the view draws, before the frame is taken off the queue. A frame drawn now
+            // would replace it there, and a replaced frame is never announced, so the wait would not end.
+            curl.post { curl.requestRender() }
+            return
+        }
         stopRaising()
         curl.alpha = 1f
         session.start(forward, jumpNow = auto, hasPicture = !jumpFirst, onReady = ::play)
