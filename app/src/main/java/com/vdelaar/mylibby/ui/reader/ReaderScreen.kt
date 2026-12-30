@@ -145,6 +145,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
     val chat by vm.chat.state.collectAsStateWithLifecycle()
     var noteFor by remember { mutableStateOf<AnnotationEntity?>(null) }
     var noteForSelection by rememberSaveable { mutableStateOf(false) }
+    var translateText by remember { mutableStateOf<String?>(null) }
 
     // WebView instance lives as long as this screen.
     val webView = remember {
@@ -154,6 +155,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
             onSelectionAction = { action ->
                 val sel = vm.state.value.selection
                 when (action) {
+                    SelectionAction.TRANSLATE -> { translateText = sel?.text?.trim()?.ifEmpty { null }; vm.clearSelection() }
                     SelectionAction.LOOKUP -> vm.lookUpSelection()
                     SelectionAction.HIGHLIGHT -> vm.highlightSelection()
                     SelectionAction.NOTE -> noteForSelection = true
@@ -300,6 +302,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
                                 override fun onSelection(text: String, locator: org.readium.r2.shared.publication.Locator, action: SelectionAction) {
                                     vm.onReadiumSelection(text, locator)
                                     when (action) {
+                                        SelectionAction.TRANSLATE -> { translateText = text.trim().ifEmpty { null }; vm.clearSelection() }
                                         SelectionAction.LOOKUP -> vm.lookUpSelection()
                                         SelectionAction.COPY -> { copy(context, text); vm.clearSelection() }
                                         SelectionAction.SHARE -> { shareQuote(context, text, vm.state.value.book?.title, vm.state.value.book?.authorLine); vm.clearSelection() }
@@ -443,6 +446,9 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
             onDismiss = vm::closeLookup,
         )
     }
+    translateText?.let { text ->
+        TranslateSheet(text, onPick = { app -> translateText = null; sendTo(context, app, text) }, onDismiss = { translateText = null })
+    }
     if (showSettings) ReaderSettingsSheet(settings, vm::updateSettings, openEngine = state.engine, pdf = state.book?.primaryFileType.equals("PDF", true), onDismiss = { showSettings = false })
     if (showContents) ContentsSheet(
         toc = state.ready?.toc.orEmpty(),
@@ -488,6 +494,15 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
 private fun copy(context: Context, text: String) {
     val cm = context.getSystemService(ClipboardManager::class.java)
     cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.quote), text))
+}
+
+private fun sendTo(context: Context, app: TextApp, text: String) {
+    try {
+        context.startActivity(textIntent(app, text))
+    } catch (_: RuntimeException) {
+        // Uninstalled or switched off since the list was made, not open to other apps, or the selection is too long to hand over.
+        android.widget.Toast.makeText(context, context.getString(R.string.translate_failed, app.label), android.widget.Toast.LENGTH_LONG).show()
+    }
 }
 
 private fun shareQuote(context: Context, text: String, title: String?, author: String?) {

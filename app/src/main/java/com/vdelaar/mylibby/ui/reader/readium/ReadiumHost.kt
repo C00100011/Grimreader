@@ -90,7 +90,7 @@ class ReadiumFragmentFactory : FragmentFactory() {
 }
 
 /** The selection menu entries Readium's reader offers: the ones that need no highlight storage. */
-val ReadiumSelectionActions = listOf(SelectionAction.LOOKUP, SelectionAction.COPY, SelectionAction.SHARE)
+val ReadiumSelectionActions = listOf(SelectionAction.TRANSLATE, SelectionAction.LOOKUP, SelectionAction.COPY, SelectionAction.SHARE)
 
 /** What the Readium navigator reports back to the reader (the same view model the Foliate reader uses). */
 interface ReadiumEvents {
