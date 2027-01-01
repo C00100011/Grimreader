@@ -42,6 +42,10 @@ data class SyncProgress(
  */
 internal fun shouldFetchCovers(forced: Boolean, metered: Boolean): Boolean = forced || !metered
 
+/** Whether opening the app should synchronise: a background run was [postponed], or the last one is too long ago. A failed one is retried sooner. */
+internal fun syncDue(postponed: Boolean, lastAt: Long, lastOk: Boolean, now: Long): Boolean =
+    postponed || now - lastAt !in 0 until (if (lastOk) 60 else 5) * 60_000L
+
 /**
  * The full synchronisation with Grimmory: send what is waiting, bring the favourites in, read the whole book list
  * into the local cache (so the library can be browsed offline) and keep the covers on the device.
@@ -67,6 +71,10 @@ class SyncRepository(
 
     /** A Grimmory connection exists and is switched on. */
     val isActive: Boolean get() = !settings.app.value.noServer && tokens.accessToken != null
+
+    /** A full synchronisation is worth doing now that the app is opened. */
+    fun isDue(): Boolean = isActive &&
+        settings.syncStatus.value.let { syncDue(api.renewalPending, it.lastAt, it.lastOk, System.currentTimeMillis()) }
 
     /** Starts a full synchronisation in the background (survives leaving the screen). Does nothing while one runs. */
     fun launchFull(forced: Boolean) {
@@ -113,6 +121,7 @@ class SyncRepository(
             failed = true
             error = e.message ?: e.javaClass.simpleName
         }
+        if (api.renewalPending) return true // postponed until the app is opened, not a failure to show
         settings.updateSyncStatus { it.copy(lastAt = System.currentTimeMillis(), lastOk = !failed, lastError = error, books = books, covers = covers, forced = forced) }
         return failed
     }
