@@ -383,6 +383,7 @@
     <string name="sel_note">Notitie</string>
     <string name="sel_share">Delen</string>
     <string name="sel_speak">Voorlezen</string>
+    <string name="sel_translate">Vertalen</string>
     <string name="select">Selecteren</string>
     <string name="select_a_book">Kies een boek</string>
     <string name="select_a_book_body">Kies links een boek om de details te zien.</string>
@@ -1372,4 +1373,7 @@
     <string name="tapa_search">Zoeken</string>
     <string name="tapa_display">Weergave</string>
     <string name="tapa_none">Niets</string>
+    <string name="translate_failed">Kan %1$s niet openen</string>
+    <string name="translate_none">Geen vertaal- of woordenboekapp gevonden</string>
+    <string name="translate_other">Andere apps…</string>
 </resources>

@@ -1,12 +1,17 @@
 package com.vdelaar.mylibby.ui
 
+import com.vdelaar.mylibby.ui.reader.readium.MarkStyle
+import com.vdelaar.mylibby.ui.reader.readium.MarkTemplates
 import com.vdelaar.mylibby.ui.reader.readium.markCss
 import com.vdelaar.mylibby.ui.reader.readium.parseSelection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.readium.r2.navigator.Decoration
+import org.readium.r2.shared.ExperimentalReadiumApi
 
 class ReadiumHighlightsTest {
     @Test fun aSelectionIsTwoNumbers() {
@@ -26,5 +31,11 @@ class ReadiumHighlightsTest {
             assertTrue(bad, "FFD54F" in markCss("highlight", bad))
             assertFalse(bad, "script" in markCss("highlight", bad))
         }
+    }
+
+    @OptIn(ExperimentalReadiumApi::class)
+    @Test fun theSentenceReadAloudIsDrawnToo() {
+        assertNotNull(MarkTemplates[MarkStyle::class])
+        assertNotNull("Readium's own style", MarkTemplates[Decoration.Style.Highlight::class])
     }
 }

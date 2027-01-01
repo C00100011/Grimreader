@@ -21,7 +21,7 @@ internal data class MarkStyle(val style: String, val color: String) : Decoration
 internal fun decoration(a: AnnotationEntity, at: Locator) = Decoration(a.localId.toString(), at, MarkStyle(a.style, a.color))
 
 @OptIn(ExperimentalReadiumApi::class)
-internal val MarkTemplates = HtmlDecorationTemplates {
+internal val MarkTemplates = HtmlDecorationTemplates.defaultTemplates().apply { // the defaults draw the sentence read aloud
     set(
         MarkStyle::class,
         HtmlDecorationTemplate(

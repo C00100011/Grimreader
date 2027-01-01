@@ -384,6 +384,7 @@
     <string name="sel_note">Nota</string>
     <string name="sel_share">Compartir</string>
     <string name="sel_speak">Leer en voz alta</string>
+    <string name="sel_translate">Traducir</string>
     <string name="select">Seleccionar</string>
     <string name="select_a_book">Selecciona un libro</string>
     <string name="select_a_book_body">Elige un libro a la izquierda para ver sus detalles.</string>
@@ -1373,4 +1374,7 @@
     <string name="tapa_search">Buscar</string>
     <string name="tapa_display">Pantalla</string>
     <string name="tapa_none">Nada</string>
+    <string name="translate_failed">No se pudo abrir %1$s</string>
+    <string name="translate_none">No se encontró ninguna app de traducción o diccionario</string>
+    <string name="translate_other">Otras apps…</string>
 </resources>
