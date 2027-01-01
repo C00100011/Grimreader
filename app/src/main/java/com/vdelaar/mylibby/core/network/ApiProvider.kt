@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import com.vdelaar.mylibby.BuildConfig
 import com.vdelaar.mylibby.core.datastore.SettingsRepository
 import com.vdelaar.mylibby.core.security.TokenStore
+import com.vdelaar.mylibby.data.isWebPage
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
@@ -19,8 +20,10 @@ import okhttp3.Response
 import okhttp3.Route
 import kotlinx.coroutines.launch
 import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.HttpException
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
@@ -34,6 +37,9 @@ val AppJson = Json {
 }
 
 class NotLoggedInException : Exception("Not signed in to Grimmory")
+
+/** Grimmory itself refused the refresh token. Anything else (no connection, a proxy's page, 5xx, 429) can pass, so the sign-in stays. */
+internal fun refreshRejected(e: Exception): Boolean = e is HttpException && e.code() == 401 && !isWebPage(e)
 
 /**
  * Builds HTTP clients for Grimmory and Shelfmark. Base URLs come from user settings, so the
@@ -279,15 +285,18 @@ class ApiProvider(
                     return req.newBuilder().header("Authorization", "Bearer $current").build()
                 }
                 val refresh = tokens.refreshToken ?: return null
-                val fresh = runCatching {
+                val fresh = try {
                     runBlocking {
                         retrofit(grimmoryBaseUrl, baseClient).create(GrimmoryApi::class.java)
                             .refresh(RefreshRequest(refresh))
                     }
-                }.getOrNull()
-                if (fresh == null) {
-                    tokens.clearTokens()
-                    return null
+                } catch (e: Exception) {
+                    if (refreshRejected(e)) {
+                        tokens.clearTokens()
+                        return null
+                    }
+                    // Not a 401 to the caller: sync code drops queued changes on those.
+                    throw e as? IOException ?: IOException("Could not renew the Grimmory session", e)
                 }
                 tokens.saveTokens(fresh.accessToken, fresh.refreshToken)
                 return req.newBuilder().header("Authorization", "Bearer ${fresh.accessToken}").build()

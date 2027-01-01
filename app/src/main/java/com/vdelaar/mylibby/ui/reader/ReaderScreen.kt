@@ -28,6 +28,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -145,6 +146,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
     val chat by vm.chat.state.collectAsStateWithLifecycle()
     var noteFor by remember { mutableStateOf<AnnotationEntity?>(null) }
     var noteForSelection by rememberSaveable { mutableStateOf(false) }
+    var translateText by remember { mutableStateOf<String?>(null) }
 
     // WebView instance lives as long as this screen.
     val webView = remember {
@@ -154,6 +156,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
             onSelectionAction = { action ->
                 val sel = vm.state.value.selection
                 when (action) {
+                    SelectionAction.TRANSLATE -> { translateText = singleLine(sel?.text); vm.clearSelection() }
                     SelectionAction.LOOKUP -> vm.lookUpSelection()
                     SelectionAction.HIGHLIGHT -> vm.highlightSelection()
                     SelectionAction.NOTE -> noteForSelection = true
@@ -226,7 +229,12 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
             }
         }
     }
-    LaunchedEffect(settings.keepScreenOn) { webView.keepScreenOn = settings.keepScreenOn }
+    // On the window, not on webView: the Readium engine never attaches webView.
+    DisposableEffect(activity, settings.keepScreenOn) {
+        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (settings.keepScreenOn) activity?.window?.addFlags(flag)
+        onDispose { activity?.window?.clearFlags(flag) }
+    }
 
     // Volume keys turn pages (not while reading aloud).
     DisposableEffect(settings.volumeKeysTurn, tts.status) {
@@ -300,6 +308,7 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
                                 override fun onSelection(text: String, locator: org.readium.r2.shared.publication.Locator, action: SelectionAction) {
                                     vm.onReadiumSelection(text, locator)
                                     when (action) {
+                                        SelectionAction.TRANSLATE -> { translateText = text.trim().ifEmpty { null }; vm.clearSelection() }
                                         SelectionAction.LOOKUP -> vm.lookUpSelection()
                                         SelectionAction.COPY -> { copy(context, text); vm.clearSelection() }
                                         SelectionAction.SHARE -> { shareQuote(context, text, vm.state.value.book?.title, vm.state.value.book?.authorLine); vm.clearSelection() }
@@ -359,7 +368,8 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
                 onSettings = { showSettings = true },
                 onListen = vm::toggleTts,
                 onSpeedRead = vm::startSpeedRead,
-                textTools = readium == null,
+                canListen = vm.canListen,
+                canSpeedRead = readium == null,
             )
         }
 
@@ -443,6 +453,9 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
             onDismiss = vm::closeLookup,
         )
     }
+    translateText?.let { text ->
+        TranslateSheet(text, onPick = { app -> translateText = null; sendTo(context, app, text) }, onDismiss = { translateText = null })
+    }
     if (showSettings) ReaderSettingsSheet(settings, vm::updateSettings, openEngine = state.engine, pdf = state.book?.primaryFileType.equals("PDF", true), onDismiss = { showSettings = false })
     if (showContents) ContentsSheet(
         toc = state.ready?.toc.orEmpty(),
@@ -488,6 +501,15 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
 private fun copy(context: Context, text: String) {
     val cm = context.getSystemService(ClipboardManager::class.java)
     cm.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.quote), text))
+}
+
+private fun sendTo(context: Context, app: TextApp, text: String) {
+    try {
+        context.startActivity(textIntent(app, text))
+    } catch (_: RuntimeException) {
+        // Uninstalled or switched off since the list was made, not open to other apps, or the selection is too long to hand over.
+        android.widget.Toast.makeText(context, context.getString(R.string.translate_failed, app.label), android.widget.Toast.LENGTH_LONG).show()
+    }
 }
 
 private fun shareQuote(context: Context, text: String, title: String?, author: String?) {
@@ -552,8 +574,9 @@ private fun BottomChrome(
     onSettings: () -> Unit,
     onListen: () -> Unit,
     onSpeedRead: () -> Unit,
-    /** Listening and speed reading work from the book's text, which only the Foliate reader hands over. */
-    textTools: Boolean = true,
+    canListen: Boolean,
+    /** Speed reading works from the book's text as the Foliate reader hands it over. */
+    canSpeedRead: Boolean,
 ) {
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }
@@ -597,8 +620,10 @@ private fun BottomChrome(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 ChromeButton(Icons.AutoMirrored.Rounded.FormatListBulleted, stringResource(R.string.contents), onContents)
                 ChromeButton(Icons.Rounded.FormatSize, stringResource(R.string.display), onSettings)
-                if (textTools) {
+                if (canListen) {
                     ChromeButton(if (ttsStatus == TtsStatus.PLAYING) Icons.Rounded.Pause else Icons.Rounded.Headphones, stringResource(if (ttsStatus == TtsStatus.IDLE) R.string.listen else if (ttsStatus == TtsStatus.PLAYING) R.string.pause else R.string.resume), onListen)
+                }
+                if (canSpeedRead) {
                     ChromeButton(Icons.Rounded.Bolt, stringResource(R.string.speed_read), onSpeedRead)
                 }
             }
@@ -741,7 +766,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.TabletopPanel(vm: Rea
             Spacer(Modifier.height(16.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 IconButton(onClick = vm::prev) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.prev_page)) }
-                FilledIconButton(onClick = vm::toggleTts, modifier = Modifier.size(64.dp)) {
+                if (vm.canListen) FilledIconButton(onClick = vm::toggleTts, modifier = Modifier.size(64.dp)) {
                     Icon(if (status == TtsStatus.PLAYING) Icons.Rounded.Pause else Icons.Rounded.Headphones, stringResource(R.string.read_aloud))
                 }
                 IconButton(onClick = vm::next) { Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.next_page)) }
@@ -788,7 +813,7 @@ private fun AnnotationBar(
                 IconButton(onClick = onDelete) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete_highlight)) }
                 IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.action_close)) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
                 listOf("highlight" to R.string.style_highlight, "underline" to R.string.style_underline, "squiggly" to R.string.style_squiggly, "strikethrough" to R.string.style_strike).forEach { (s, label) ->
                     androidx.compose.material3.FilterChip(selected = a.style == s, onClick = { onStyle(s) }, label = { Text(stringResource(label)) })
                 }
