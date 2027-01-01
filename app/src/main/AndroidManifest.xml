@@ -16,6 +16,17 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Translators, dictionaries and other apps a selection in a book can be sent to. -->
+        <intent>
+            <action android:name="android.intent.action.TRANSLATE" />
+        </intent>
+        <intent>
+            <action android:name="colordict.intent.action.SEARCH" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
         <!-- Lets the settings screen say whether the AICore app (home of Gemini Nano) is installed. -->
         <package android:name="com.google.android.aicore" />
     </queries>

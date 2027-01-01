@@ -388,6 +388,7 @@
     <string name="sel_note">Note</string>
     <string name="sel_share">Share</string>
     <string name="sel_speak">Read aloud</string>
+    <string name="sel_translate">Translate</string>
     <string name="select">Select</string>
     <string name="select_a_book">Select a book</string>
     <string name="select_a_book_body">Pick a book on the left to see its details.</string>
@@ -1378,4 +1379,7 @@
     <string name="tapa_search">Search</string>
     <string name="tapa_display">Display</string>
     <string name="tapa_none">Nothing</string>
+    <string name="translate_failed">Could not open %1$s</string>
+    <string name="translate_none">No translator or dictionary app found</string>
+    <string name="translate_other">Other apps…</string>
 </resources>

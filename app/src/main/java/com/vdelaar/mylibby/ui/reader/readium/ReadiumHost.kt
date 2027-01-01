@@ -21,6 +21,7 @@ import android.webkit.WebView
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import androidx.fragment.app.FragmentFactory
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import com.github.barteksc.pdfviewer.PDFView
 import com.github.barteksc.pdfviewer.util.FitPolicy
@@ -53,11 +55,14 @@ import com.vdelaar.mylibby.core.datastore.ReaderSettings
 import com.vdelaar.mylibby.core.datastore.ThemeColors
 import com.vdelaar.mylibby.ui.reader.SelectionAction
 import com.vdelaar.mylibby.ui.reader.readium.curl.PageTurner
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.readium.adapter.pdfium.navigator.PdfiumEngineProvider
 import org.readium.adapter.pdfium.navigator.PdfiumPreferences
+import org.readium.r2.navigator.DecorableNavigator
+import org.readium.r2.navigator.Decoration
 import org.readium.r2.navigator.OverflowableNavigator
 import org.readium.r2.navigator.SelectableNavigator
 import org.readium.r2.navigator.VisualNavigator
@@ -94,8 +99,13 @@ class ReadiumFragmentFactory : FragmentFactory() {
     }
 }
 
+/** Readium can't show a restored navigator and throws when it resumes. The reader opens the book again by itself. */
+fun FragmentManager.removeRestoredReadium() {
+    findFragmentByTag(TAG)?.let { beginTransaction().remove(it).commitNow() }
+}
+
 /** The selection menu entries Readium's reader offers: the ones that need no highlight storage. */
-val ReadiumSelectionActions = listOf(SelectionAction.LOOKUP, SelectionAction.COPY, SelectionAction.SHARE)
+val ReadiumSelectionActions = listOf(SelectionAction.TRANSLATE, SelectionAction.LOOKUP, SelectionAction.COPY, SelectionAction.SHARE)
 
 /** What the Readium navigator reports back to the reader (the same view model the Foliate reader uses). */
 interface ReadiumEvents {
@@ -140,6 +150,18 @@ class ReadiumController(val book: ReadiumBook) {
     }
 
     fun currentLocator(): Locator? = navigator?.currentLocator?.value
+
+    /** Where the text on screen starts, to read aloud from. */
+    suspend fun firstVisible(): Locator? = navigator?.let { it.firstVisibleElementLocator() ?: it.currentLocator.value }
+
+    /** The sentence being read aloud, which the page shows highlighted. */
+    internal val spoken = MutableStateFlow<Locator?>(null)
+
+    /** Highlights the sentence at [locator] and turns to its page; null removes the highlight. */
+    fun showSpoken(locator: Locator?) {
+        spoken.value = locator
+        if (locator != null) navigator?.go(locator, animated = false)
+    }
 
     fun cancelSearch() { searchJob?.cancel() }
 
@@ -360,6 +382,7 @@ fun ReadiumNavigatorHost(
                     override fun onDestroyActionMode(mode: ActionMode) { turner?.selecting = false }
                 }
                 val config = EpubNavigatorFragment.Configuration(selectionActionModeCallback = callback, servedAssets = listOf("reader/fonts/.*")).also(::fonts)
+                config.shouldApplyInsetsPadding = false // the reader already keeps clear of the cutout
                 val factory = EpubNavigatorFactory(book.publication)
                 factory.createFragmentFactory(
                     initialLocator = initial,
@@ -437,6 +460,13 @@ fun ReadiumNavigatorHost(
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    val spoken by controller.spoken.collectAsState()
+    LaunchedEffect(nav, spoken, colors.selection) {
+        val style = Decoration.Style.Highlight(tint = colors.selection.toInt())
+        (nav as? DecorableNavigator)?.applyDecorations(listOfNotNull(spoken?.let { Decoration("spoken", it, style) }), "tts")
+        turner?.repicture()
     }
 
     LaunchedEffect(container, turner, guide) {
