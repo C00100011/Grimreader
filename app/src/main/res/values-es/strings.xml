@@ -89,6 +89,7 @@
     <string name="delete">Eliminar</string>
     <string name="delete_bookmark">Eliminar marcador</string>
     <string name="delete_highlight">Eliminar resaltado</string>
+    <string name="highlight_failed">No se puede resaltar este texto.</string>
     <string name="delete_local">Eliminar del dispositivo</string>
     <string name="delete_local_body">Solo está almacenado en este dispositivo, así que se perderá para siempre.</string>
     <string name="delete_local_q">¿Eliminar este libro?</string>
