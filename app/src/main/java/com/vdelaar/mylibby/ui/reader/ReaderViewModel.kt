@@ -17,8 +17,11 @@ import com.vdelaar.mylibby.tts.TtsSegment
 import com.vdelaar.mylibby.tts.TtsSource
 import com.vdelaar.mylibby.tts.TtsStatus
 import com.vdelaar.mylibby.widget.StreakWidget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -30,6 +33,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import java.io.File
 import java.time.LocalDate
@@ -170,6 +174,8 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
     private var progressJob: Job? = null
     private var ttsTicker: Job? = null
     private var lastTtsMarkCfi: String? = null
+    private var readiumTts: com.vdelaar.mylibby.ui.reader.readium.ReadiumTts? = null
+    private var readiumTtsJob: Job? = null
 
     // Session tracking
     private var sessionStart = 0L
@@ -748,14 +754,45 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
 
     // Text-to-speech -----------------------------------------------------------------------------
 
+    /** A PDF has no text to read aloud: Readium only hands it over for EPUB. */
+    val canListen: Boolean get() = controller?.book?.isPdf != true
+
     fun startTts(fromSelection: Boolean = false) {
+        if (!canListen) return
         c.tts.source = this
         c.tts.ensureEngine {
             c.tts.startSession(_state.value.book?.title.orEmpty(), _state.value.location?.tocLabel.orEmpty())
-            js?.invoke("reader.ttsStart(${fromSelection})")
+            val ctl = controller
+            if (ctl != null) {
+                readiumTts = null
+                readAloud(ctl) { it.next() }
+            } else js?.invoke("reader.ttsStart(${fromSelection})")
             startTtsTicker()
         }
         _state.update { it.copy(selection = null, chromeVisible = false) }
+    }
+
+    /** Speaks the paragraph that [move] goes to in the Readium book, or stops at the end of the book. */
+    private fun readAloud(
+        ctl: com.vdelaar.mylibby.ui.reader.readium.ReadiumController,
+        move: suspend (com.vdelaar.mylibby.ui.reader.readium.ReadiumTts) -> List<TtsSegment>?,
+    ) {
+        val previous = readiumTtsJob
+        readiumTtsJob = viewModelScope.launch {
+            previous?.join()
+            try {
+                val text = readiumTts ?: com.vdelaar.mylibby.ui.reader.readium.ReadiumTts(ctl.book.publication, ctl.firstVisible()).also { readiumTts = it }
+                // Finished even when paused meanwhile: a move that is cut off halfway would skip a paragraph.
+                val block = withContext(NonCancellable) { move(text) }
+                ensureActive()
+                if (block != null) c.tts.speakBlock(block, ttsLanguage("")) else onStopRequested()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onStopRequested()
+                _state.update { it.copy(message = "TTS: ${e.message ?: e}") }
+            }
+        }
     }
 
     /** The language chosen for this book, or null for automatic. */
@@ -826,34 +863,37 @@ class ReaderViewModel(private val c: AppContainer, val bookId: Long) : ViewModel
     private fun stopTtsTicker() { ttsTicker?.cancel() }
 
     override fun onSegmentStarted(mark: String) {
-        js?.invoke("reader.ttsMark(${q(mark)})")
+        val ctl = controller
+        if (ctl != null) readiumTts?.onStarted(mark)?.let { ctl.showSpoken(it) }
+        else js?.invoke("reader.ttsMark(${q(mark)})")
     }
 
-    override fun onBlockFinished() {
-        js?.invoke("reader.ttsNext()")
-    }
+    override fun onBlockFinished() = onNextRequested()
 
     override fun onPauseRequested() {
+        readiumTtsJob?.cancel()
         c.tts.pause()
     }
 
     override fun onResumeRequested() {
         c.tts.startSession(_state.value.book?.title.orEmpty(), _state.value.location?.tocLabel.orEmpty())
-        js?.invoke("reader.ttsResume()")
+        controller?.let { ctl -> readAloud(ctl) { it.resume() } } ?: js?.invoke("reader.ttsResume()")
     }
 
     override fun onNextRequested() {
-        js?.invoke("reader.ttsNext()")
+        controller?.let { ctl -> readAloud(ctl) { it.next() } } ?: js?.invoke("reader.ttsNext()")
     }
 
     override fun onPreviousRequested() {
-        js?.invoke("reader.ttsPrev()")
+        controller?.let { ctl -> readAloud(ctl) { it.previous() } } ?: js?.invoke("reader.ttsPrev()")
     }
 
     override fun onStopRequested() {
         c.tts.stop()
         stopTtsTicker()
-        js?.invoke("reader.ttsStop()")
+        readiumTtsJob?.cancel()
+        readiumTts = null
+        controller?.showSpoken(null) ?: js?.invoke("reader.ttsStop()")
     }
 
     // Speed reading (RSVP) ------------------------------------------------------------------------

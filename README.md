@@ -61,6 +61,7 @@ Grimreader works with no account and no server: open your own EPUB files, or try
 - **This week's picks**: a deck of book ideas every Monday. Swipe right for "want to read", up for "love it", left for "no". Swiped books land in *Want to read* and *Want to buy* lists.
 - Optional trending books and suggestions from Hardcover with your own free API key.
 - Hold a word while reading to look it up, with the sentence it is in. It works offline with dictionaries you download in the app: [Wiktionary](https://www.wiktionary.org) per language (definitions, examples, synonyms and pronunciation, via [Kaikki.org](https://kaikki.org)) and [FreeDict](https://freedict.org) translations; lookups never leave the device (Settings → Dictionaries).
+- Select text and tap **Translate** to open it in a translator or dictionary app you have installed, such as Google Translate, DeepL or GoldenDict.
 
 ### Sync and integrations (all optional)
 - **Grimmory**: library, reading progress, reading sessions, favourites, your own shelves (rename, delete and add books from the app; somebody else's public shelf is read-only) and similar books. Two-way progress with a Kobo or KOReader: the furthest position wins, and the reader offers to jump when another device is further along.
@@ -89,6 +90,7 @@ You are responsible for having the rights to anything you download or import, in
 - Reading progress, highlights and statistics stay on the device unless you connect your own server.
 - Optional features contact third parties only when you turn them on: Open Library and Project Gutenberg (a genre and a language, plus your IP address), Hardcover (your own key, plus the title and first author of a few books you read), and Hugging Face (one-time download of the voice model).
 - Looking up a word happens on the device, in dictionaries you downloaded (the files come from kaikki.org and freedict.org). The word, the book and the sentence are never sent anywhere.
+- **Translate** hands the text you selected to the app you pick. What that app does with it, including sending it online, is up to that app.
 - Cleartext HTTP and user-installed certificate authorities are allowed so the app works with home servers. For self-signed servers the app uses *certificate pinning on confirmation* (you see the SHA-256 fingerprint and approve it) instead of trusting everything.
 - Backups exclude tokens and downloaded books.
 
