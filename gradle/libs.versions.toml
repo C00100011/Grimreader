@@ -27,6 +27,7 @@ onnxruntime = "1.29.0"
 xz = "1.10"
 mlkitGenai = "1.0.0-beta4"
 readium = "3.4.0"
+glutils = "1.1.11"
 fragment = "1.8.9"
 desugar = "2.1.5"
 iconsExtended = "1.7.8"
@@ -80,6 +81,7 @@ onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime
 mlkit-genai-prompt = { group = "com.google.mlkit", name = "genai-prompt", version.ref = "mlkitGenai" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+irurueta-glutils = { group = "com.irurueta", name = "irurueta-android-glutils", version.ref = "glutils" }
 readium-shared = { group = "org.readium.kotlin-toolkit", name = "readium-shared", version.ref = "readium" }
 readium-streamer = { group = "org.readium.kotlin-toolkit", name = "readium-streamer", version.ref = "readium" }
 readium-navigator = { group = "org.readium.kotlin-toolkit", name = "readium-navigator", version.ref = "readium" }
