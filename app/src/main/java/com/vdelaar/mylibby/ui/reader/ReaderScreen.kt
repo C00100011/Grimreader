@@ -226,7 +226,12 @@ fun ReaderScreen(bookId: Long, onBack: () -> Unit) {
             }
         }
     }
-    LaunchedEffect(settings.keepScreenOn) { webView.keepScreenOn = settings.keepScreenOn }
+    // On the window, not on webView: the Readium engine never attaches webView.
+    DisposableEffect(activity, settings.keepScreenOn) {
+        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (settings.keepScreenOn) activity?.window?.addFlags(flag)
+        onDispose { activity?.window?.clearFlags(flag) }
+    }
 
     // Volume keys turn pages (not while reading aloud).
     DisposableEffect(settings.volumeKeysTurn, tts.status) {
