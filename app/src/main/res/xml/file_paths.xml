@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <files-path name="books" path="books/" />
+    <files-path name="local" path="local/" />
     <cache-path name="share" path="share/" />
     <cache-path name="cached_books" path="books/" />
 </paths>
