@@ -50,6 +50,7 @@ import com.vdelaar.mylibby.core.datastore.ReaderFont
 import com.vdelaar.mylibby.core.datastore.ReaderSettings
 import com.vdelaar.mylibby.core.datastore.ThemeColors
 import com.vdelaar.mylibby.ui.reader.SelectionAction
+import com.vdelaar.mylibby.ui.reader.cssColor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -66,6 +67,7 @@ import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.navigator.epub.css.FontStyle
 import org.readium.r2.navigator.epub.css.FontWeight
+import org.readium.r2.navigator.epub.css.RsProperties
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.pdf.PdfNavigatorFactory
@@ -93,6 +95,9 @@ class ReadiumFragmentFactory : FragmentFactory() {
         else -> super.instantiate(classLoader, className)
     }
 }
+
+/** Readium CSS's colour behind selected text; its own pale blue hides the text of a dark page. */
+private const val SELECTION_COLOR = "--RS__selectionBackgroundColor"
 
 /** Readium can't show a restored navigator and throws when it resumes. The reader opens the book again by itself. */
 fun FragmentManager.removeRestoredReadium() {
@@ -298,6 +303,7 @@ fun ReadiumNavigatorHost(
     val scope = rememberCoroutineScope()
     val book = controller.book
     val latestEvents by rememberUpdatedState(events)
+    val latestColors by rememberUpdatedState(colors)
     val latestScrolled by rememberUpdatedState(settings.flow == PageFlow.SCROLLED)
     var container by remember { mutableStateOf<FragmentContainerView?>(null) }
     var navigator by remember { mutableStateOf<VisualNavigator?>(null) }
@@ -345,6 +351,10 @@ fun ReadiumNavigatorHost(
                 val callback = object : ActionMode.Callback {
                     override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
                         menu.clear()
+                        // The page keeps the colour it was opened with, also after a theme change.
+                        (controller.navigator as? EpubNavigatorFragment)?.let { nav ->
+                            scope.launch { nav.evaluateJavascript("document.documentElement.style.setProperty('$SELECTION_COLOR', '${latestColors.selection.cssColor()}')") }
+                        }
                         ReadiumSelectionActions.forEachIndexed { i, a -> menu.add(Menu.NONE, a.id, i, ctx(host).getString(a.label)) }
                         return true
                     }
@@ -361,7 +371,11 @@ fun ReadiumNavigatorHost(
                     }
                     override fun onDestroyActionMode(mode: ActionMode) {}
                 }
-                val config = EpubNavigatorFragment.Configuration(selectionActionModeCallback = callback, servedAssets = listOf("reader/fonts/.*")).also(::fonts)
+                val config = EpubNavigatorFragment.Configuration(
+                    selectionActionModeCallback = callback,
+                    servedAssets = listOf("reader/fonts/.*"),
+                    readiumCssRsProperties = RsProperties(overrides = mapOf(SELECTION_COLOR to colors.selection.cssColor())),
+                ).also(::fonts)
                 config.shouldApplyInsetsPadding = false // the reader already keeps clear of the cutout
                 val factory = EpubNavigatorFactory(book.publication)
                 factory.createFragmentFactory(
