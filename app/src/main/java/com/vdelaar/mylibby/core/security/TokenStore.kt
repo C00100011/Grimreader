@@ -28,7 +28,8 @@ class TokenStore(context: Context) : com.vdelaar.mylibby.core.network.HardcoverK
     val refreshToken: String? get() = prefs.getString(KEY_REFRESH, null)
 
     fun saveTokens(access: String, refresh: String) {
-        prefs.edit { putString(KEY_ACCESS, access).putString(KEY_REFRESH, refresh) }
+        // Written before returning: refresh tokens work once, so losing the new one to a process kill signs the user out.
+        prefs.edit(commit = true) { putString(KEY_ACCESS, access).putString(KEY_REFRESH, refresh) }
         _loggedIn.value = true
     }
 
