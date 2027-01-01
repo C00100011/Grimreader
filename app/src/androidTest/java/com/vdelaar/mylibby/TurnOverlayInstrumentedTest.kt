@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.test.core.app.ActivityScenario
@@ -34,7 +35,12 @@ class TurnOverlayInstrumentedTest {
         }
     }
 
-    @Test fun everyTurnCurlsWhenThePageIsSlowToDraw() {
+    @Test fun everyTurnCurlsWhenThePageIsSlowToDraw() = assertEveryTurnCurls("<div style='height:50vh;background:navy'>two</div>")
+
+    /** A chapter's last page often holds one short line. */
+    @Test fun everyTurnCurlsWhenAPageIsAlmostEmpty() = assertEveryTurnCurls("<div style='padding:1vh 7vw'>“No.”</div>")
+
+    private fun assertEveryTurnCurls(secondPage: String) {
         val scope = MainScope()
         var settled = CompletableDeferred<Boolean>()
         lateinit var overlay: TurnOverlay
@@ -42,7 +48,7 @@ class TurnOverlayInstrumentedTest {
             scenario.onActivity { activity ->
                 WebView.enableSlowWholeDocumentDraw()
                 val web = WebView(activity)
-                web.loadData(PAGES, "text/html", "utf-8")
+                web.loadDataWithBaseURL(null, PAGES + secondPage, "text/html", "utf-8", null)
                 overlay = TurnOverlay(
                     activity, FrameLayout(activity).apply { addView(web) }, scope,
                     jump = { forward -> web.scrollBy(if (forward) web.width else -web.width, 0); true },
@@ -54,24 +60,29 @@ class TurnOverlayInstrumentedTest {
                 activity.setContentView(FrameLayout(activity).apply { addView(overlay); addView(SlowView(activity)) })
             }
             runBlocking {
-                delay(2000)
-                withContext(Dispatchers.Main) { overlay.refreshPictures() }
-                val plain = (0 until TURNS).filter { i ->
-                    delay(300)
-                    settled = CompletableDeferred()
-                    withContext(Dispatchers.Main) { assertEquals(TurnResult.STARTED, overlay.turn(forward = i % 2 == 0)) }
-                    // The curl view shows only once its first frame is up; a turn without a curl never shows it.
-                    var curled = false
-                    withTimeout(5000) {
-                        while (!settled.isCompleted) {
-                            curled = curled || withContext(Dispatchers.Main) { overlay.getChildAt(1).alpha == 1f }
-                            delay(10)
+                try {
+                    delay(2000)
+                    withContext(Dispatchers.Main) { overlay.refreshPictures() }
+                    val plain = (0 until TURNS).filter { i ->
+                        delay(300)
+                        settled = CompletableDeferred()
+                        withContext(Dispatchers.Main) { assertEquals(TurnResult.STARTED, overlay.turn(forward = i % 2 == 0)) }
+                        // The curl view shows only once its first frame is up; a turn without a curl never shows it.
+                        var curled = false
+                        withTimeout(5000) {
+                            while (!settled.isCompleted) {
+                                curled = curled || withContext(Dispatchers.Main) { overlay.getChildAt(1).alpha == 1f }
+                                delay(10)
+                            }
                         }
+                        assertTrue(settled.await())
+                        !curled
                     }
-                    assertTrue(settled.await())
-                    !curled
+                    assertEquals("turns without a curl", emptyList<Int>(), plain)
+                } finally {
+                    // SlowView keeps the main thread busy, and closing the activity waits for it to be idle.
+                    withContext(Dispatchers.Main) { (overlay.parent as ViewGroup).removeAllViews() }
                 }
-                assertEquals("turns without a curl", emptyList<Int>(), plain)
             }
         }
         scope.cancel()
@@ -80,7 +91,6 @@ class TurnOverlayInstrumentedTest {
     private companion object {
         const val TURNS = 16
         const val PAGES = "<body style='margin:0;height:100vh;column-width:100vw;column-gap:0'>" +
-            "<div style='height:50vh;background:teal'>one</div>" +
-            "<div style='break-before:column;height:50vh;background:navy'>two</div></body>"
+            "<div style='height:50vh;background:teal;break-after:column'>one</div>"
     }
 }

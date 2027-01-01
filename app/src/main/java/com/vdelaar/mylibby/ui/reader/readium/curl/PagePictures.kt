@@ -146,15 +146,12 @@ internal fun pageCount(
     width: Int,
 ): Int = (range + width / 2) / width
 
-/** True when every pixel sampled on a 16×16 grid equals the first: nothing was painted. */
+/** True when all pixels are the same: nothing was painted. Checks every pixel, as a page can hold just one short line. */
 internal fun Bitmap.isBlank(): Boolean {
     val first = getPixel(0, 0)
-    for (i in 0 until GRID) {
-        for (j in 0 until GRID) {
-            if (getPixel(i * width / GRID, j * height / GRID) != first) return false
-        }
+    val row = IntArray(width)
+    return (0 until height).all { y ->
+        getPixels(row, 0, width, 0, y, width, 1)
+        row.all { it == first }
     }
-    return true
 }
-
-private const val GRID = 16
