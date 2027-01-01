@@ -26,6 +26,12 @@ class ThemeColorsTest {
         listOf(ReaderTheme.EMBER, ReaderTheme.COCOA, ReaderTheme.AMBER).forEach { assertTrue(it.name, it.colors(ReaderSettings()).dark) }
     }
 
+    @Test fun darkFlagMatchesTheBackground() {
+        for (t in ReaderTheme.entries - ReaderTheme.CUSTOM) {
+            assertEquals(t.name, t.dark, contrastRatio(t.bg, 0xFFFFFFFF) > contrastRatio(t.bg, 0xFF000000))
+        }
+    }
+
     @Test fun customThemeUsesTheReadersColours() {
         val s = ReaderSettings(customBg = 0xFFFFFFFF, customFg = 0xFF000000, customLink = 0xFF0000FF)
         val c = ReaderTheme.CUSTOM.colors(s)
