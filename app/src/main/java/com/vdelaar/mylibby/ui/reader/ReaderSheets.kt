@@ -169,6 +169,9 @@ fun ReaderSettingsSheet(settings: ReaderSettings, update: ((ReaderSettings) -> R
                     ) { Text(stringResource(if (f == PageFlow.PAGINATED) R.string.pages else R.string.scroll)) }
                 }
             }
+            if (openEngine == com.vdelaar.mylibby.core.datastore.ReaderEngine.READIUM && !pdf && settings.flow == PageFlow.PAGINATED) {
+                PageTurnChoice(settings, update)
+            }
             ToggleRow(stringResource(R.string.justify_text), settings.justify) { v -> update { it.copy(justify = v) } }
             ToggleRow(stringResource(R.string.hyphenation), settings.hyphenate) { v -> update { it.copy(hyphenate = v) } }
             ToggleRow(stringResource(R.string.two_pages_wide), settings.twoColumnsOnWide) { v -> update { it.copy(twoColumnsOnWide = v) } }
@@ -387,6 +390,25 @@ private fun HexField(@androidx.annotation.StringRes label: Int, value: Long, onV
     )
 }
 
+
+/** The animation of a page turn; only the Readium engine has one. */
+@Composable
+private fun PageTurnChoice(settings: ReaderSettings, update: ((ReaderSettings) -> ReaderSettings) -> Unit) {
+    val turns = com.vdelaar.mylibby.core.datastore.PageTurn.entries
+    Text(stringResource(R.string.page_turn), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        turns.forEachIndexed { i, t ->
+            SegmentedButton(
+                selected = settings.pageTurn == t,
+                onClick = { update { it.copy(pageTurn = t) } },
+                shape = SegmentedButtonDefaults.itemShape(i, turns.size),
+            ) { Text(stringResource(t.label)) }
+        }
+    }
+    if (settings.pageTurn == com.vdelaar.mylibby.core.datastore.PageTurn.CURL) {
+        Text(stringResource(R.string.page_turn_curl_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+    }
+}
 
 /** Which engine opens EPUB books. It takes effect the next time a book is opened. */
 @Composable
