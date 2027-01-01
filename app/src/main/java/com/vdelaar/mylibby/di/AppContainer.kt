@@ -1,6 +1,8 @@
 package com.vdelaar.mylibby.di
 
 import android.content.Context
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.vdelaar.mylibby.core.database.AppDatabase
 import com.vdelaar.mylibby.core.datastore.SettingsRepository
 import com.vdelaar.mylibby.core.network.ApiProvider
@@ -26,7 +28,10 @@ class AppContainer(context: Context) {
     val db = AppDatabase.build(context)
     /** Extra headers / a client certificate for a proxy or tunnel in front of the server (off unless configured). */
     val gateway = com.vdelaar.mylibby.core.network.GatewayAuth(tokens)
-    val api = ApiProvider(context.applicationContext, settings, tokens, gateway)
+    val api = ApiProvider(
+        context.applicationContext, settings, tokens, gateway,
+        isOpen = { ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) },
+    )
     val sync = SyncScheduler(context)
     val auth = AuthRepository(api, tokens, settings, db)
     val library = LibraryRepository(api, db, settings, sync)

@@ -1,6 +1,9 @@
 package com.vdelaar.mylibby
 
 import android.app.Application
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -12,6 +15,7 @@ import coil3.request.crossfade
 import com.vdelaar.mylibby.di.AppContainer
 import com.vdelaar.mylibby.notifications.Notifications
 import com.vdelaar.mylibby.notifications.ReminderScheduler
+import kotlinx.coroutines.launch
 
 class MyLibbyApp : Application(), SingletonImageLoader.Factory {
 
@@ -32,6 +36,20 @@ class MyLibbyApp : Application(), SingletonImageLoader.Factory {
             container.sync.schedulePeriodic()
             container.sync.requestSync()
             com.vdelaar.mylibby.data.AutoDownload.apply(this, container.settings.app.value)
+        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = onOpened()
+        })
+    }
+
+    /** Sessions are only renewed while the app is open, so this is when to catch up on what the background could not do. */
+    private fun onOpened() {
+        container.appScope.launch {
+            val due = container.librarySync.isDue() // before renewing, which clears a postponed sync
+            container.api.renewIfOld()
+            if (!due) return@launch
+            container.librarySync.launchFull(forced = false)
+            com.vdelaar.mylibby.data.AutoDownload.apply(this@MyLibbyApp, container.settings.app.value)
         }
     }
 

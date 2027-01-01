@@ -50,6 +50,7 @@ class ApiProvider(
     private val settings: SettingsRepository,
     private val tokens: TokenStore,
     private val gateway: GatewayAuth = GatewayAuth(tokens),
+    private val isOpen: () -> Boolean,
 ) {
     /** True when the device has any network (Wi-Fi, mobile, ethernet, VPN). */
     fun isOnline(): Boolean {
@@ -270,37 +271,63 @@ class ApiProvider(
         }
     }
 
-    private inner class TokenAuthenticator : Authenticator {
-        private val lock = Any()
+    private val renewLock = Any()
 
+    /** The session ran out in the background, so syncing waits until the app is opened. */
+    @Volatile var renewalPending = false
+        private set
+
+    /**
+     * Swaps the access token [stale] for a new one; null when signed out. A refresh token works once: if Android kills
+     * the app before the new one is saved, the sign-in is lost. That happens in the background, so it only renews while
+     * the app [isOpen].
+     */
+    private fun renew(stale: String?): String? = synchronized(renewLock) {
+        val current = tokens.accessToken
+        // Another request already refreshed the token.
+        if (current != null && current != stale) return current
+        val refresh = tokens.refreshToken ?: return null
+        if (!isOpen()) {
+            renewalPending = true
+            throw IOException("The Grimmory session is renewed when the app is opened")
+        }
+        val fresh = try {
+            runBlocking {
+                retrofit(grimmoryBaseUrl, baseClient).create(GrimmoryApi::class.java)
+                    .refresh(RefreshRequest(refresh))
+            }
+        } catch (e: Exception) {
+            if (refreshRejected(e)) {
+                tokens.clearTokens()
+                renewalPending = false
+                return null
+            }
+            // Not a 401 to the caller: sync code drops queued changes on those.
+            throw e as? IOException ?: IOException("Could not renew the Grimmory session", e)
+        }
+        tokens.saveTokens(fresh.accessToken, fresh.refreshToken)
+        renewalPending = false
+        fresh.accessToken
+    }
+
+    /** Renews a session that is over an hour old, so that background syncs still work for a while after the app is closed. */
+    suspend fun renewIfOld() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val token = tokens.accessToken ?: return@withContext
+        if (tokens.savedAt == 0L || System.currentTimeMillis() - tokens.savedAt < RENEW_AFTER_MS) return@withContext
+        try {
+            renew(token)
+        } catch (_: IOException) {
+            // The next request tries again.
+        }
+    }
+
+    private inner class TokenAuthenticator : Authenticator {
         override fun authenticate(route: Route?, response: Response): Request? {
             val req = response.request
             if (!isGrimmoryHost(req.url) || req.url.encodedPath.endsWith("/auth/refresh")) return null
             if (responseCount(response) >= 2) return null
-            synchronized(lock) {
-                val current = tokens.accessToken
-                val sent = req.header("Authorization")?.removePrefix("Bearer ")
-                // Another request already refreshed the token.
-                if (current != null && current != sent) {
-                    return req.newBuilder().header("Authorization", "Bearer $current").build()
-                }
-                val refresh = tokens.refreshToken ?: return null
-                val fresh = try {
-                    runBlocking {
-                        retrofit(grimmoryBaseUrl, baseClient).create(GrimmoryApi::class.java)
-                            .refresh(RefreshRequest(refresh))
-                    }
-                } catch (e: Exception) {
-                    if (refreshRejected(e)) {
-                        tokens.clearTokens()
-                        return null
-                    }
-                    // Not a 401 to the caller: sync code drops queued changes on those.
-                    throw e as? IOException ?: IOException("Could not renew the Grimmory session", e)
-                }
-                tokens.saveTokens(fresh.accessToken, fresh.refreshToken)
-                return req.newBuilder().header("Authorization", "Bearer ${fresh.accessToken}").build()
-            }
+            val token = renew(req.header("Authorization")?.removePrefix("Bearer ")) ?: return null
+            return req.newBuilder().header("Authorization", "Bearer $token").build()
         }
 
         private fun responseCount(response: Response): Int {
@@ -312,6 +339,8 @@ class ApiProvider(
     }
 
     companion object {
+        private const val RENEW_AFTER_MS = 60 * 60 * 1000L // half the life of Grimmory's access token
+
         fun normalize(url: String): String {
             var u = url.trim()
             if (u.isEmpty()) return ""

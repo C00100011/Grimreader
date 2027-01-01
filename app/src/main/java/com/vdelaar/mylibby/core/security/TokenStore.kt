@@ -27,9 +27,12 @@ class TokenStore(context: Context) : com.vdelaar.mylibby.core.network.HardcoverK
     val accessToken: String? get() = prefs.getString(KEY_ACCESS, null)
     val refreshToken: String? get() = prefs.getString(KEY_REFRESH, null)
 
+    /** When the tokens were last saved, by this device's clock; 0 when unknown. */
+    val savedAt: Long get() = prefs.getLong(KEY_SAVED_AT, 0)
+
     fun saveTokens(access: String, refresh: String) {
         // Written before returning: refresh tokens work once, so losing the new one to a process kill signs the user out.
-        prefs.edit(commit = true) { putString(KEY_ACCESS, access).putString(KEY_REFRESH, refresh) }
+        prefs.edit(commit = true) { putString(KEY_ACCESS, access).putString(KEY_REFRESH, refresh).putLong(KEY_SAVED_AT, System.currentTimeMillis()) }
         _loggedIn.value = true
     }
 
@@ -108,6 +111,7 @@ class TokenStore(context: Context) : com.vdelaar.mylibby.core.network.HardcoverK
         const val FILE = "secure_tokens"
         const val KEY_ACCESS = "access"
         const val KEY_REFRESH = "refresh"
+        const val KEY_SAVED_AT = "tokens_saved_at"
         const val KEY_SM_USER = "sm_user"
         const val KEY_SM_PASS = "sm_pass"
         const val KEY_SM_COOKIES = "sm_cookies"

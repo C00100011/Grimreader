@@ -17,6 +17,8 @@ import com.vdelaar.mylibby.core.database.OutboxType
 import com.vdelaar.mylibby.core.network.PersonalRatingRequest
 import com.vdelaar.mylibby.core.network.ShelvesAssignmentRequest
 import com.vdelaar.mylibby.core.network.UpdateStatusRequest
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.TimeUnit
 
 class SyncScheduler(private val context: Context) {
@@ -59,12 +61,19 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         } else {
             pushPendingChanges(c).also { if (runAttemptCount == 0) { c.library.refreshFavourites(); c.shelves.pull() } }
         }
-        return if (failed && runAttemptCount < 5) Result.retry() else Result.success()
+        return if (failed && !c.api.renewalPending && runAttemptCount < 5) Result.retry() else Result.success()
     }
 }
 
-/** Pushes everything that is waiting to be synced. Returns true when something could not be pushed. */
-suspend fun pushPendingChanges(c: com.vdelaar.mylibby.di.AppContainer): Boolean {
+private val pushLock = Mutex()
+
+/**
+ * Pushes everything that is waiting to be synced. Returns true when something could not be pushed.
+ * One at a time: opening the app starts both a worker and a full synchronisation, and a session sent twice counts twice.
+ */
+suspend fun pushPendingChanges(c: com.vdelaar.mylibby.di.AppContainer): Boolean = pushLock.withLock { pushAll(c) }
+
+private suspend fun pushAll(c: com.vdelaar.mylibby.di.AppContainer): Boolean {
     var failed = false
     val api = runCatching { c.api.grimmory() }.getOrNull() ?: return true
 
